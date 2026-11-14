@@ -191,6 +191,10 @@ strong {
     text-wrap: pretty;
 }
 
+.lede--wide {
+    max-width: none;
+}
+
 .prose {
     max-width: 40rem;
 
