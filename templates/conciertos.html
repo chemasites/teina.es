@@ -75,13 +75,18 @@
 {% include "partials/navbar.html" %}
 
 <main id="main">
-    <header class="poster-head field field--sand">
+    <header class="poster-head page-head field field--sand">
         <div class="wrap">
+            <div class="page-head-text">
             <h1 class="headliner">
                 <span class="headliner-ink">{{ section.title }}</span>
             </h1>
             <p class="lede">{% if lang == "en" %}Dates, towns and tickets. Private events show the date only.{% else %}Fechas, pueblos y entradas. De los eventos privados solo mostramos la fecha.{% endif %}</p>
             <p><a class="credit-link" href="https://www.instagram.com/reel/DUgd5Z2jO1D/" target="_blank" rel="noopener noreferrer">{% if lang == "en" %}Watch the reel on Instagram{% else %}Mira el vídeo en Instagram{% endif %}<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M7 17L17 7M9 7h8v8"/></svg></a></p>
+            </div>
+            {% set head_img = "banda-foto-publico-grande" %}{% set head_w = 1600 %}{% set head_h = 983 %}
+            {% set head_alt = "Teína posing on stage with a big crowd behind them" if lang == "en" else "Teína posando en el escenario con mucho público detrás" %}
+            {% include "partials/head-photo.html" %}
         </div>
     </header>
 

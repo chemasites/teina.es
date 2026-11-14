@@ -589,6 +589,47 @@ ul.bill,
     }
 }
 
+.page-head .wrap {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: center;
+    gap: clamp(1.5rem, 4vw, 4rem);
+}
+
+.page-head-text {
+    display: grid;
+    gap: 1.25rem;
+    align-content: center;
+}
+
+// sized to the 5/12 text column so the longest word never runs onto the photo
+.poster-head.page-head .headliner {
+    font-size: clamp(2.6rem, 4.6vw, 5rem);
+    overflow-wrap: break-word;
+}
+
+@media (max-width: 860px) {
+    .poster-head.page-head .headliner {
+        font-size: clamp(2.6rem, 11vw, 4.5rem);
+    }
+}
+
+// shown whole at its own aspect ratio: no crop may cut a member's face
+.page-head-photo {
+    margin: 0;
+
+    img {
+        width: 100%;
+        height: auto;
+        border: 3px solid var(--ink);
+    }
+}
+
+@media (max-width: 860px) {
+    .page-head .wrap {
+        grid-template-columns: 1fr;
+    }
+}
+
 .section {
     padding-block: clamp(3rem, 8vw, 6.5rem);
 }
@@ -640,12 +681,11 @@ h2:hover .anchor-link,
     order: 2;
     margin: 0;
 
+    // shown whole at its own aspect ratio: no crop may cut a member's face
     img {
         width: 100%;
-        height: min(68vh, 44rem);
-        min-height: 20rem;
-        object-fit: cover;
-        object-position: 50% 30%;
+        height: auto;
+        border: 3px solid var(--ink);
     }
 }
 
@@ -679,15 +719,6 @@ h2:hover .anchor-link,
     }
 }
 
-.hero-with {
-    max-width: 34rem;
-    color: var(--ink-soft);
-
-    b {
-        color: var(--ink);
-    }
-}
-
 @media (max-width: 860px) {
     .hero {
         grid-template-columns: 1fr;
@@ -696,11 +727,6 @@ h2:hover .anchor-link,
     .hero-photo {
         order: 0;
 
-        img {
-            height: auto;
-            min-height: 0;
-            aspect-ratio: 4 / 3;
-        }
     }
 
     .hero-body,
@@ -743,82 +769,112 @@ h2:hover .anchor-link,
     letter-spacing: -0.02em;
 }
 
-.date-grid {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 0.75rem;
+.date-rows {
+    border-top: var(--rule);
 }
 
-@media (max-width: 1100px) {
-    .date-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-}
-
-.date-card {
+.date-row {
     display: grid;
-    gap: 0.35rem;
-    align-content: start;
-    height: 100%;
-    padding: 1rem 1rem 1.1rem;
-    border: 2px solid var(--ink);
+    grid-template-columns: 5.5rem 9rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.25rem 1.5rem;
+    padding: 1rem 0.5rem;
+    border-bottom: var(--rule);
     text-decoration: none;
-    transition: background-color 0.2s, color 0.2s, transform 0.35s var(--ease-out);
+    transition: background-color 0.2s, color 0.2s;
 
     &:hover {
         background: var(--ink);
         color: var(--plaster);
-        transform: translateY(-3px);
     }
 }
 
-.date-card--private {
-    border-style: dashed;
-}
-
-.date-card-when {
-    display: flex;
-    align-items: baseline;
-    gap: 0.4rem;
-}
-
-.date-card-day {
+.date-row-day {
     font-family: var(--display);
     font-weight: 800;
     font-variation-settings: "wdth" 112;
-    font-size: 2.4rem;
+    font-size: clamp(2.4rem, 4vw, 3.4rem);
     line-height: 1;
     letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
-.date-card-month,
-.date-card-meta {
+.date-row-when,
+.date-row-meta,
+.date-row-time {
     font-weight: 700;
     font-variation-settings: "wdth" 112;
     font-size: 0.8rem;
+    line-height: 1.35;
     letter-spacing: 0.06em;
     text-transform: uppercase;
 }
 
-.date-card-where {
-    font-weight: 700;
-    font-size: 1rem;
-    line-height: 1.25;
+.date-row-weekday {
+    display: block;
 }
 
-.date-card-meta {
-    opacity: 0.75;
+.date-row-where {
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: clamp(1.15rem, 1.8vw, 1.6rem);
+    line-height: 1.15;
 }
 
-@media (max-width: 560px) {
-    .date-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+.date-row-time {
+    margin-left: 0.5rem;
+    font-family: var(--text);
+    vertical-align: 0.2em;
+}
+
+.date-row-meta:not(:empty) {
+    padding: 0.35em 0.7em;
+    border: 2px solid currentColor;
+    white-space: nowrap;
+}
+
+.date-row--private .date-row-meta {
+    border-style: dashed;
+}
+
+@media (max-width: 700px) {
+    .date-row {
+        grid-template-columns: 4.5rem minmax(0, 1fr);
     }
 
-    .date-card-day {
-        font-size: 2rem;
+    .date-row-when {
+        grid-row: 1;
+        grid-column: 2;
     }
+
+    .date-row-day {
+        grid-row: 1 / span 3;
+        align-self: start;
+    }
+
+    .date-row-where,
+    .date-row-meta {
+        grid-column: 2;
+        justify-self: start;
+    }
+
+    .date-row-weekday {
+        display: inline;
+    }
+}
+
+// artists the band has shared a stage with, as one sand strip under the hero
+.shared-stage {
+    padding-block: clamp(1.5rem, 3vw, 2.25rem);
+    border-bottom: 3px solid var(--ink);
+}
+
+.shared-stage-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 2rem;
 }
 
 .box-office {
@@ -879,30 +935,58 @@ h2:hover .anchor-link,
     align-items: start;
 }
 
+.live-main,
 .live-photos {
     display: grid;
     gap: 1rem;
-
-    a:not(.credit-link) {
-        display: block;
-        border: 3px solid var(--ink);
-        overflow: hidden;
-    }
-
-    img {
-        width: 100%;
-        aspect-ratio: 4 / 3;
-        object-fit: cover;
-        object-position: 50% 30%;
-        transition: transform 0.6s var(--ease-out);
-    }
-
-    a:hover img {
-        transform: scale(1.04);
-    }
+    align-content: start;
 
     .credit-link {
         grid-column: 1 / -1;
+    }
+}
+
+.live-photo {
+    display: block;
+    border: 3px solid var(--ink);
+    overflow: hidden;
+
+    // whole photos, no crop: the crowd shot has a member at each edge
+    img {
+        width: 100%;
+        height: auto;
+        transition: transform 0.6s var(--ease-out);
+    }
+
+    &:hover img {
+        transform: scale(1.04);
+    }
+}
+
+// the crowd shot fills the space left under the video, so both columns end level.
+// Band faces sit between 10% and 48% of the photo height; at 4:1 and 15% offset
+// the crop shows 9% to 50%, so only crowd at the top and floor at the bottom go.
+@media (min-width: 801px) {
+    .live-main {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .live-photo--crowd {
+        position: relative;
+        flex: 1 0 auto;
+        aspect-ratio: 4 / 1;
+
+        picture {
+            position: absolute;
+            inset: 0;
+        }
+
+        img {
+            height: 100%;
+            object-fit: cover;
+            object-position: 50% 15%;
+        }
     }
 }
 
@@ -912,7 +996,7 @@ h2:hover .anchor-link,
     }
 
     .live-photos {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: minmax(0, 20rem);
     }
 }
 
@@ -974,11 +1058,20 @@ h2:hover .anchor-link,
 
 .track {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: 3.5rem minmax(0, 1fr) auto;
     align-items: baseline;
     gap: 1rem;
     padding-block: 0.9rem;
     border-bottom: var(--rule);
+}
+
+.track-num {
+    font-weight: 700;
+    font-variation-settings: "wdth" 112;
+    font-size: 0.95rem;
+    letter-spacing: 0.06em;
+    font-variant-numeric: tabular-nums;
+    color: var(--leaf);
 }
 
 .track-title {
@@ -1213,7 +1306,7 @@ h2:hover .anchor-link,
 
     img {
         width: 100%;
-        aspect-ratio: 4 / 5;
+        aspect-ratio: 1;
         object-fit: cover;
         object-position: 50% 25%;
         transition: transform 0.6s var(--ease-out);
@@ -1319,18 +1412,6 @@ h2:hover .anchor-link,
 
 // ---------------------------------------------------------------- contact
 
-.box {
-    display: grid;
-    gap: 0.4rem;
-    padding-block: 1.5rem;
-    border-top: var(--rule);
-    text-decoration: none;
-
-    &:last-child {
-        border-bottom: var(--rule);
-    }
-}
-
 .box-label {
     font-weight: 700;
     font-variation-settings: "wdth" 112;
@@ -1339,23 +1420,44 @@ h2:hover .anchor-link,
     text-transform: uppercase;
 }
 
-.box-value {
+.contact-card {
+    display: grid;
+    gap: 1.5rem;
+    padding: clamp(1.5rem, 3vw, 2.5rem);
+    border: 3px solid var(--ink);
+}
+
+.contact-line {
+    display: grid;
+    gap: 0.4rem;
+    text-decoration: none;
+
+    & + & {
+        padding-top: 1.5rem;
+        border-top: var(--rule);
+    }
+
+    &:hover > :last-child {
+        text-decoration: underline;
+        text-decoration-thickness: 0.06em;
+        text-underline-offset: 0.1em;
+    }
+}
+
+.contact-phone {
     font-family: var(--display);
     font-weight: 800;
-    font-size: clamp(2rem, 6vw, 4.6rem);
+    font-variation-settings: "wdth" 112;
+    font-size: clamp(2.4rem, 5.5vw, 4.6rem);
     line-height: 1;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+}
+
+.contact-mail {
+    font-weight: 700;
+    font-size: clamp(1.15rem, 2vw, 1.6rem);
     overflow-wrap: anywhere;
-}
-
-.box-value--mail {
-    font-size: clamp(1.3rem, 3vw, 2.6rem);
-    text-transform: none;
-}
-
-a.box:hover .box-value {
-    text-decoration: underline;
-    text-decoration-thickness: 0.06em;
-    text-underline-offset: 0.1em;
 }
 
 .brief-list {
@@ -1386,6 +1488,20 @@ a.box:hover .box-value {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     column-gap: clamp(1rem, 2.5vw, 2rem);
     border-top: var(--rule);
+}
+
+.services--numbered {
+    counter-reset: service;
+
+    .service::before {
+        counter-increment: service;
+        content: counter(service, decimal-leading-zero);
+        font-family: var(--display);
+        font-weight: 800;
+        font-size: 2.6rem;
+        line-height: 1;
+        letter-spacing: -0.03em;
+    }
 }
 
 .bill + .services {

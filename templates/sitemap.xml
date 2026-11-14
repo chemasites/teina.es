@@ -76,6 +76,11 @@
         {#- Banda page images - Spanish -#}
         {%- if sitemap_entry.permalink is ending_with(pat="/banda/") and not "/en/" in sitemap_entry.permalink -%}
         <image:image>
+            <image:loc>https://teina.es/media/hero-1200.jpg</image:loc>
+            <image:title>Los seis miembros de Teína posando frente a una pared de ladrillo</image:title>
+            <image:caption>Teína, banda de indie pop rock de Calasparra, Murcia</image:caption>
+        </image:image>
+        <image:image>
             <image:loc>https://teina.es/banda/juanjo.png</image:loc>
             <image:title>Juanjo, guitarra y voz</image:title>
             <image:caption>Juanjo, guitarrista y vocalista de la banda Teína</image:caption>
@@ -109,6 +114,11 @@
         {#- Banda page images - English -#}
         {%- if "/en/banda/" in sitemap_entry.permalink -%}
         <image:image>
+            <image:loc>https://teina.es/media/hero-1200.jpg</image:loc>
+            <image:title>The six members of Teína posing in front of a brick wall</image:title>
+            <image:caption>Teína, indie pop rock band from Calasparra, Murcia, Spain</image:caption>
+        </image:image>
+        <image:image>
             <image:loc>https://teina.es/banda/juanjo.png</image:loc>
             <image:title>Juanjo, guitar and vocals</image:title>
             <image:caption>Juanjo, guitarist and vocalist of Teína band</image:caption>
@@ -137,6 +147,49 @@
             <image:loc>https://teina.es/banda/darwin.jpg</image:loc>
             <image:title>Darwin, guitar and backing vocals</image:title>
             <image:caption>Darwin, guitarist and backing vocalist of Teína band</image:caption>
+        </image:image>
+        {%- endif -%}
+        {#- Page head photos on conciertos, musica and tributo -#}
+        {%- if sitemap_entry.permalink is ending_with(pat="/conciertos/") and not "/en/" in sitemap_entry.permalink -%}
+        <image:image>
+            <image:loc>https://teina.es/media/large/banda-foto-publico-grande.jpg</image:loc>
+            <image:title>Teína posando en el escenario con mucho público detrás</image:title>
+            <image:caption>Teína, banda de indie pop rock de Calasparra, Murcia</image:caption>
+        </image:image>
+        {%- endif -%}
+        {%- if "/en/conciertos/" in sitemap_entry.permalink -%}
+        <image:image>
+            <image:loc>https://teina.es/media/large/banda-foto-publico-grande.jpg</image:loc>
+            <image:title>Teína posing on stage with a big crowd behind them</image:title>
+            <image:caption>Teína, indie pop rock band from Calasparra, Murcia, Spain</image:caption>
+        </image:image>
+        {%- endif -%}
+        {%- if sitemap_entry.permalink is ending_with(pat="/musica/") and not "/en/" in sitemap_entry.permalink -%}
+        <image:image>
+            <image:loc>https://teina.es/media/large/banda-completa-luces-azules.jpg</image:loc>
+            <image:title>Banda completa en escenario con luces azules y logo Teína</image:title>
+            <image:caption>Teína, banda de indie pop rock de Calasparra, Murcia</image:caption>
+        </image:image>
+        {%- endif -%}
+        {%- if "/en/musica/" in sitemap_entry.permalink -%}
+        <image:image>
+            <image:loc>https://teina.es/media/large/banda-completa-luces-azules.jpg</image:loc>
+            <image:title>Full band on stage with blue lights and Teína logo</image:title>
+            <image:caption>Teína, indie pop rock band from Calasparra, Murcia, Spain</image:caption>
+        </image:image>
+        {%- endif -%}
+        {%- if sitemap_entry.permalink is ending_with(pat="/tributo/") and not "/en/" in sitemap_entry.permalink -%}
+        <image:image>
+            <image:loc>https://teina.es/media/large/juanjo-darwin-escenario.jpg</image:loc>
+            <image:title>Juanjo y Darwin actuando en escenario</image:title>
+            <image:caption>Teína, banda de indie pop rock de Calasparra, Murcia</image:caption>
+        </image:image>
+        {%- endif -%}
+        {%- if "/en/tributo/" in sitemap_entry.permalink -%}
+        <image:image>
+            <image:loc>https://teina.es/media/large/juanjo-darwin-escenario.jpg</image:loc>
+            <image:title>Juanjo and Darwin performing on stage</image:title>
+            <image:caption>Teína, indie pop rock band from Calasparra, Murcia, Spain</image:caption>
         </image:image>
         {%- endif -%}
         {#- Media page images and videos - Spanish -#}

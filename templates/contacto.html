@@ -67,17 +67,29 @@
 {% include "partials/navbar.html" %}
 
 <main id="main">
-    <header class="poster-head field field--leaf">
+    <header class="poster-head page-head field field--plaster">
         <div class="wrap">
+            <div class="page-head-text">
             <h1 class="headliner">
                 <span class="headliner-ink">{% if lang == "en" %}Book us{% else %}Contratar{% endif %}</span>
             </h1>
             <p class="lede">{% if lang == "en" %}You talk to the band directly. No middlemen.{% else %}Hablas directamente con la banda. Sin intermediarios.{% endif %}</p>
+            </div>
+            <div class="contact-card field field--leaf">
+                <a class="contact-line" href="tel:+34661892704">
+                    <span class="box-label">{% if lang == "en" %}Phone (Spain){% else %}Teléfono{% endif %}</span>
+                    <span class="contact-phone">661 892 704</span>
+                </a>
+                <a class="contact-line" href="mailto:teinaband@gmail.com">
+                    <span class="box-label">Email</span>
+                    <span class="contact-mail">teinaband@gmail.com</span>
+                </a>
+            </div>
         </div>
     </header>
 
     <section class="section" id="contacto">
-        <div class="wrap split">
+        <div class="wrap">
             <div>
                 <h2 class="title">{% if lang == "en" %}Call or write{% else %}Llama o escribe{% endif %}</h2>
                 <p class="lede space-top">{% if lang == "en" %}To get an answer with availability and terms, tell us:{% else %}Para contestarte con disponibilidad y condiciones, cuéntanos:{% endif %}</p>
@@ -86,16 +98,6 @@
                     <li>{% if lang == "en" %}The town or venue{% else %}El pueblo o la sala{% endif %}</li>
                     <li>{% if lang == "en" %}The type of event{% else %}El tipo de evento{% endif %}</li>
                 </ol>
-            </div>
-            <div>
-                <a class="box" href="tel:+34661892704">
-                    <span class="box-label">{% if lang == "en" %}Phone (Spain){% else %}Teléfono{% endif %}</span>
-                    <span class="box-value">661 892 704</span>
-                </a>
-                <a class="box" href="mailto:teinaband@gmail.com">
-                    <span class="box-label">Email</span>
-                    <span class="box-value box-value--mail">teinaband@gmail.com</span>
-                </a>
             </div>
         </div>
     </section>

@@ -1,0 +1,13 @@
+{#- Page head photo, always shown whole at its own aspect ratio so no face is cropped.
+    Set before include: head_img (path under media/ without extension), head_w, head_h, head_alt. -#}
+<figure class="page-head-photo">
+    <picture>
+        <source type="image/webp"
+            srcset="{{ get_url(path='media/thumbs/' ~ head_img ~ '.webp') }} 600w, {{ get_url(path='media/large/' ~ head_img ~ '.webp') }} 1600w"
+            sizes="(max-width: 860px) 100vw, 55vw">
+        <img src="{{ get_url(path='media/large/' ~ head_img ~ '.jpg') }}"
+            srcset="{{ get_url(path='media/thumbs/' ~ head_img ~ '.jpg') }} 600w, {{ get_url(path='media/large/' ~ head_img ~ '.jpg') }} 1600w"
+            sizes="(max-width: 860px) 100vw, 55vw"
+            alt="{{ head_alt }}" width="{{ head_w }}" height="{{ head_h }}" fetchpriority="high" decoding="async">
+    </picture>
+</figure>

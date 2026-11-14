@@ -100,12 +100,26 @@
 {% include "partials/navbar.html" %}
 
 <main id="main">
-    <header class="poster-head field field--sand">
+    <header class="poster-head page-head field field--sand">
         <div class="wrap">
+            <div class="page-head-text">
             <h1 class="headliner">
                 <span class="headliner-ink">{{ section.title }}</span>
             </h1>
             <p class="lede">{% if lang == "en" %}Six musicians.{% else %}Seis músicos.{% endif %}</p>
+            </div>
+            <figure class="page-head-photo">
+                <picture>
+                    <source type="image/webp"
+                        srcset="{{ get_url(path='media/hero-800.webp') }} 800w, {{ get_url(path='media/hero-1200.webp') }} 1200w, {{ get_url(path='media/hero-1800.webp') }} 1800w"
+                        sizes="(max-width: 860px) 100vw, 55vw">
+                    <img src="{{ get_url(path='media/hero-1200.jpg') }}"
+                        srcset="{{ get_url(path='media/hero-800.jpg') }} 800w, {{ get_url(path='media/hero-1200.jpg') }} 1200w, {{ get_url(path='media/hero-1800.jpg') }} 1800w"
+                        sizes="(max-width: 860px) 100vw, 55vw"
+                        alt="{% if lang == 'en' %}The six members of Teína posing in front of a brick wall{% else %}Los seis miembros de Teína posando frente a una pared de ladrillo{% endif %}"
+                        width="1200" height="857" fetchpriority="high" decoding="async">
+                </picture>
+            </figure>
         </div>
     </header>
 

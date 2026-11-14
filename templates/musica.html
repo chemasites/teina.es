@@ -134,12 +134,17 @@
 {% include "partials/navbar.html" %}
 
 <main id="main">
-    <header class="poster-head field field--forest">
+    <header class="poster-head page-head field field--forest">
         <div class="wrap">
+            <div class="page-head-text">
             <h1 class="headliner">
                 <span class="headliner-ink">{{ section.title }}</span>
             </h1>
             <p class="lede">{% if lang == "en" %}Six original singles, 2017 to 2025.{% else %}Seis singles propios, de 2017 a 2025.{% endif %}</p>
+            </div>
+            {% set head_img = "banda-completa-luces-azules" %}{% set head_w = 1600 %}{% set head_h = 1066 %}
+            {% set head_alt = "Full band on stage with blue lights and Teína logo" if lang == "en" else "Banda completa en escenario con luces azules y logo Teína" %}
+            {% include "partials/head-photo.html" %}
         </div>
     </header>
 
@@ -150,12 +155,12 @@
                 <p class="lede">{% if lang == "en" %}Melodic pop, alternative rock and current indie, written for the stage.{% else %}Pop melódico, rock alternativo e indie actual, escritos para el directo.{% endif %}</p>
             </div>
             <ol class="tracklist">
-                <li class="track"><span class="track-title">A contratiempo</span><span class="track-year">2025</span></li>
-                <li class="track"><span class="track-title">Sentimiento arrocero</span><span class="track-year">2025</span></li>
-                <li class="track"><span class="track-title">Volver a empezar</span><span class="track-year">2024</span></li>
-                <li class="track"><span class="track-title">Quiero</span><span class="track-year">2023</span></li>
-                <li class="track"><span class="track-title">Salvaje</span><span class="track-year">2019</span></li>
-                <li class="track"><span class="track-title">Calavera</span><span class="track-year">2017</span></li>
+                <li class="track"><span class="track-num" aria-hidden="true">01</span><span class="track-title">A contratiempo</span><span class="track-year">2025</span></li>
+                <li class="track"><span class="track-num" aria-hidden="true">02</span><span class="track-title">Sentimiento arrocero</span><span class="track-year">2025</span></li>
+                <li class="track"><span class="track-num" aria-hidden="true">03</span><span class="track-title">Volver a empezar</span><span class="track-year">2024</span></li>
+                <li class="track"><span class="track-num" aria-hidden="true">04</span><span class="track-title">Quiero</span><span class="track-year">2023</span></li>
+                <li class="track"><span class="track-num" aria-hidden="true">05</span><span class="track-title">Salvaje</span><span class="track-year">2019</span></li>
+                <li class="track"><span class="track-num" aria-hidden="true">06</span><span class="track-title">Calavera</span><span class="track-year">2017</span></li>
             </ol>
             <div class="listen-links">
                 <a class="ticket" href="https://open.spotify.com/artist/3DNeaFbVbrX0Z23VLr8J2J" target="_blank" rel="noopener">{% if lang == "en" %}Listen on Spotify{% else %}Escuchar en Spotify{% endif %}<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M7 17L17 7M9 7h8v8"/></svg></a>

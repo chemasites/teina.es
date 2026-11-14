@@ -92,12 +92,17 @@
 {% include "partials/navbar.html" %}
 
 <main id="main">
-    <header class="poster-head field field--leaf">
+    <header class="poster-head page-head field field--leaf">
         <div class="wrap">
+            <div class="page-head-text">
             <h1 class="headliner headliner--long">
                 <span class="headliner-ink">{{ section.title }}</span>
             </h1>
             <p class="lede">{% if lang == "en" %}The Spanish indie you know, played our way.{% else %}El indie nacional que conoces, a nuestra manera.{% endif %}</p>
+            </div>
+            {% set head_img = "juanjo-darwin-escenario" %}{% set head_w = 1600 %}{% set head_h = 1066 %}
+            {% set head_alt = "Juanjo and Darwin performing on stage" if lang == "en" else "Juanjo y Darwin actuando en escenario" %}
+            {% include "partials/head-photo.html" %}
         </div>
     </header>
 
@@ -122,7 +127,7 @@
                 <h2 class="title">{% if lang == "en" %}The repertoire{% else %}El repertorio{% endif %}</h2>
                 <p class="strap">{% if lang == "en" %}Spanish indie, reinterpreted{% else %}Indie nacional, reinterpretado{% endif %}</p>
             </div>
-            <div class="services">
+            <div class="services services--numbered">
                 <div class="service">
                     <h3>{% if lang == "en" %}Spanish indie{% else %}Indie nacional{% endif %}</h3>
                     <p>{% if lang == "en" %}The Spanish indie pop rock everyone knows, picked for each event.{% else %}El indie pop rock nacional que todo el mundo conoce, elegido para cada evento.{% endif %}</p>

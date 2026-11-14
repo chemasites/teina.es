@@ -44,6 +44,8 @@
 {% set upcoming = [c for c in cdata.concert | sort(attribute="date") if c.date | replace(from="-", to="") | int >= today_num] %}
 {% set months_es = ["", "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"] %}
 {% set months_en = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] %}
+{% set days_es = ["", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"] %}
+{% set days_en = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] %}
 
 <main id="main">
 
@@ -70,7 +72,6 @@
             </h1>
             <div class="hero-text">
                 <p class="lede">{% if lang == "en" %}Indie pop rock band from Murcia, Spain, that combines reinterpreted covers of major Spanish artists with original songs.{% else %}Banda murciana de indie pop rock que combina versiones reinterpretadas de grandes referentes nacionales con canciones propias.{% endif %}</p>
-                <p class="hero-with">{% if lang == "en" %}Shared the stage with{% else %}Han compartido escenario con{% endif %} <b>Revolver</b>, <b>Loquillo</b>, <b>Second</b>, <b>Álvaro de Luna</b>, <b>Danza Invisible</b> {% if lang == "en" %}and{% else %}y{% endif %} <b>Efecto Mariposa</b>.</p>
                 <div class="box-office">
                     <a class="ticket" href="{{ lang_prefix }}/contacto/">{% if lang == "en" %}Book Teína{% else %}Contrata a Teína{% endif %}<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M5 12h13M13 6l6 6-6 6"/></svg></a>
                     <a class="phone-link" href="tel:+34661892704">661 892 704</a>
@@ -84,15 +85,17 @@
                 <h2 class="next-dates-title" id="next-dates-title">{% if lang == "en" %}Next concerts{% else %}Próximos conciertos{% endif %}</h2>
                 <a class="credit-link" href="{{ lang_prefix }}/conciertos/">{% if lang == "en" %}All dates{% else %}Todas las fechas{% endif %}<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M5 12h13M13 6l6 6-6 6"/></svg></a>
             </div>
-            <ol class="date-grid">
+            <ol class="date-rows">
                 {%- for c in upcoming[:8] %}
                 {%- set parts = c.date | split(pat="-") %}
                 {%- set m = parts[1] | int %}
+                {%- set wd = c.date | date(format="%u") | int %}
                 <li data-date="{{ c.date }}">
-                    <a class="date-card{% if c.private %} date-card--private{% endif %}" href="{{ lang_prefix }}/conciertos/">
-                        <span class="date-card-when"><span class="date-card-day">{{ parts[2] | int }}</span> <span class="date-card-month">{% if lang == "en" %}{{ months_en[m] }}{% else %}{{ months_es[m] }}{% endif %}</span></span>
-                        <span class="date-card-where">{{ c.display }}</span>
-                        <span class="date-card-meta">{% if c.private %}{% if lang == "en" %}Private event{% else %}Evento privado{% endif %}{% elif c.ticket_url %}{% if lang == "en" %}Tickets on sale{% else %}Entradas a la venta{% endif %}{% elif c.time %}{{ c.time }}{% endif %}</span>
+                    <a class="date-row{% if c.private %} date-row--private{% endif %}" href="{{ lang_prefix }}/conciertos/">
+                        <span class="date-row-day">{{ parts[2] | int }}</span>
+                        <span class="date-row-when">{% if lang == "en" %}{{ months_en[m] }} {{ parts[0] }} <span class="date-row-weekday">{{ days_en[wd] }}</span>{% else %}{{ months_es[m] }} {{ parts[0] }} <span class="date-row-weekday">{{ days_es[wd] }}</span>{% endif %}</span>
+                        <span class="date-row-where">{{ c.display }}{% if c.time and not c.private %} <span class="date-row-time">{{ c.time }}</span>{% endif %}</span>
+                        <span class="date-row-meta">{% if c.private %}{% if lang == "en" %}Private event{% else %}Evento privado{% endif %}{% elif c.ticket_url %}{% if lang == "en" %}Tickets on sale{% else %}Entradas a la venta{% endif %}{% endif %}</span>
                     </a>
                 </li>
                 {%- endfor %}
@@ -101,6 +104,20 @@
         </section>
     </div>
 </header>
+
+<section class="shared-stage field field--sand" aria-labelledby="shared-stage-title">
+    <div class="wrap shared-stage-row">
+        <h2 class="strap" id="shared-stage-title">{% if lang == "en" %}Shared the stage with{% else %}Han compartido escenario con{% endif %}</h2>
+        <ul class="bill shared-bill">
+            <li>Revolver</li>
+            <li>Loquillo</li>
+            <li>Second</li>
+            <li>Álvaro de Luna</li>
+            <li>Danza Invisible</li>
+            <li>Efecto Mariposa</li>
+        </ul>
+    </div>
+</section>
 
 <section class="section lineup" id="repertorio">
     <div class="wrap">
@@ -120,18 +137,20 @@
             <h2 class="title">{% if lang == "en" %}Live{% else %}En directo{% endif %}</h2>
         </div>
         <div class="live-split">
-            <div class="video-item">
-                <lite-youtube videoid="XDiUv8ba55I" data-poster="{{ get_url(path='media/large/banda-confeti-final.webp') }}" data-title="Teína - {% if lang == 'en' %}Promo Video{% else %}Video Promocional{% endif %}"></lite-youtube>
-                <p class="video-caption">{% if lang == "en" %}Promo video · 2:33{% else %}Vídeo promocional · 2:33{% endif %}</p>
-            </div>
-            <div class="live-photos">
-                <a href="{{ lang_prefix }}/media/">
+            <div class="live-main">
+                <div class="video-item">
+                    <lite-youtube videoid="XDiUv8ba55I" data-poster="{{ get_url(path='media/large/banda-confeti-final.webp') }}" data-title="Teína - {% if lang == 'en' %}Promo Video{% else %}Video Promocional{% endif %}"></lite-youtube>
+                    <p class="video-caption">{% if lang == "en" %}Promo video · 2:33{% else %}Vídeo promocional · 2:33{% endif %}</p>
+                </div>
+                <a class="live-photo live-photo--crowd" href="{{ lang_prefix }}/media/">
                     <picture>
-                        <source type="image/webp" srcset="{{ get_url(path='media/thumbs/banda-foto-publico-grande.webp') }}">
-                        <img src="{{ get_url(path='media/thumbs/banda-foto-publico-grande.jpg') }}" alt="{% if lang == 'en' %}Teína posing on stage with a big crowd behind them{% else %}Teína posando en el escenario con mucho público detrás{% endif %}" width="600" height="369" loading="lazy" decoding="async">
+                        <source type="image/webp" srcset="{{ get_url(path='media/thumbs/banda-foto-publico-grande.webp') }} 600w, {{ get_url(path='media/large/banda-foto-publico-grande.webp') }} 1600w" sizes="(max-width: 800px) 100vw, 60vw">
+                        <img src="{{ get_url(path='media/thumbs/banda-foto-publico-grande.jpg') }}" srcset="{{ get_url(path='media/thumbs/banda-foto-publico-grande.jpg') }} 600w, {{ get_url(path='media/large/banda-foto-publico-grande.jpg') }} 1600w" sizes="(max-width: 800px) 100vw, 60vw" alt="{% if lang == 'en' %}Teína posing on stage with a big crowd behind them{% else %}Teína posando en el escenario con mucho público detrás{% endif %}" width="600" height="369" loading="lazy" decoding="async">
                     </picture>
                 </a>
-                <a href="{{ lang_prefix }}/media/">
+            </div>
+            <div class="live-photos">
+                <a class="live-photo" href="{{ lang_prefix }}/media/">
                     <picture>
                         <source type="image/webp" srcset="{{ get_url(path='media/thumbs/juanjo-apuntando-publico.webp') }}">
                         <img src="{{ get_url(path='media/thumbs/juanjo-apuntando-publico.jpg') }}" alt="{% if lang == 'en' %}Juanjo pointing at the crowd from the stage{% else %}Juanjo señalando al público desde el escenario{% endif %}" width="400" height="600" loading="lazy" decoding="async">

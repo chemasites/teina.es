@@ -94,12 +94,17 @@
 {% include "partials/navbar.html" %}
 
 <main id="main">
-    <header class="poster-head field field--plaster">
+    <header class="poster-head page-head field field--plaster">
         <div class="wrap">
+            <div class="page-head-text">
             <h1 class="headliner headliner--long">
                 <span class="headliner-ink">{% if lang == "en" %}Photos &amp; videos{% else %}Fotos y vídeos{% endif %}</span>
             </h1>
             <p class="lede">{% if lang == "en" %}Photos from real Teína shows: town festivals, summer stages and backstage.{% else %}Fotos de conciertos reales de Teína: fiestas de pueblo, escenarios de verano y backstage.{% endif %}</p>
+            </div>
+            {% set head_img = "banda-confeti-final" %}{% set head_w = 1600 %}{% set head_h = 1066 %}
+            {% set head_alt = "Teína on stage with confetti rain and crowd" if lang == "en" else "Teína en escenario con lluvia de confeti y público" %}
+            {% include "partials/head-photo.html" %}
         </div>
     </header>
 
