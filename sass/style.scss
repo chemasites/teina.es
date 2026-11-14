@@ -999,8 +999,9 @@ h2:hover .anchor-link,
         grid-template-columns: 1fr;
     }
 
-    .live-photos {
-        grid-template-columns: minmax(0, 20rem);
+    // one column already shows the video and the crowd shot; the portrait only adds scroll
+    .live-photos .live-photo {
+        display: none;
     }
 }
 
