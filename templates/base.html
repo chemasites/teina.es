@@ -185,6 +185,9 @@
     {% block extra_schema %}{% endblock %}
 </head>
 <body class="{% block field %}field--plaster{% endblock %}">
+    {% set booking_subject = "Booking Teína" if lang == "en" else "Contratar a Teína" %}
+    {% set booking_fields = "Date:\r\nTown or venue:\r\nType of event:" if lang == "en" else "Fecha:\r\nPueblo o sala:\r\nTipo de evento:" %}
+    {% set booking_email = "mailto:teinaband@gmail.com?subject=" ~ (booking_subject | urlencode) ~ "&body=" ~ (booking_fields | urlencode) %}
     {% block content %}{% endblock %}
 
     <script>

@@ -80,27 +80,21 @@
                     <span class="box-label">{% if lang == "en" %}Phone (Spain){% else %}Teléfono{% endif %}</span>
                     <span class="contact-phone">661 892 704</span>
                 </a>
-                <a class="contact-line" href="mailto:teinaband@gmail.com">
+                <a class="contact-line" href="{{ booking_email }}">
                     <span class="box-label">Email</span>
                     <span class="contact-mail">teinaband@gmail.com</span>
                 </a>
+                <div id="contacto">
+                    <p>{% if lang == "en" %}To get an answer with availability and terms, tell us:{% else %}Para contestarte con disponibilidad y condiciones, cuéntanos:{% endif %}</p>
+                    <ol class="brief-list">
+                        <li>{% if lang == "en" %}The date{% else %}La fecha{% endif %}</li>
+                        <li>{% if lang == "en" %}The town or venue{% else %}El pueblo o la sala{% endif %}</li>
+                        <li>{% if lang == "en" %}The type of event{% else %}El tipo de evento{% endif %}</li>
+                    </ol>
+                </div>
             </div>
         </div>
     </header>
-
-    <section class="section" id="contacto">
-        <div class="wrap">
-            <div>
-                <h2 class="title">{% if lang == "en" %}Call or write{% else %}Llama o escribe{% endif %}</h2>
-                <p class="lede space-top">{% if lang == "en" %}To get an answer with availability and terms, tell us:{% else %}Para contestarte con disponibilidad y condiciones, cuéntanos:{% endif %}</p>
-                <ol class="brief-list">
-                    <li>{% if lang == "en" %}The date{% else %}La fecha{% endif %}</li>
-                    <li>{% if lang == "en" %}The town or venue{% else %}El pueblo o la sala{% endif %}</li>
-                    <li>{% if lang == "en" %}The type of event{% else %}El tipo de evento{% endif %}</li>
-                </ol>
-            </div>
-        </div>
-    </section>
 
     <section class="section field field--sand" id="servicios">
         <div class="wrap">
