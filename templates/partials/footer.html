@@ -9,7 +9,7 @@
         </div>
         <div class="booking-lines">
             <a class="phone-link" href="tel:+34661892704">661 892 704</a>
-            <a class="mail-link" href="mailto:teinaband@gmail.com">teinaband@gmail.com</a>
+            <a class="mail-link" href="{{ booking_email }}">teinaband@gmail.com</a>
             <a class="ticket ticket--sand" href="{{ lang_prefix }}/contacto/">{% if lang == "en" %}Plan your event{% else %}Prepara tu evento{% endif %}<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M5 12h13M13 6l6 6-6 6"/></svg></a>
         </div>
     </div>
@@ -73,7 +73,7 @@
         {% if lang == "en" %}Call{% else %}Llamar{% endif %}
     </a>
     {% if hide_booking | default(value=false) %}
-    <a href="mailto:teinaband@gmail.com">{% if lang == "en" %}Email{% else %}Escribir{% endif %}</a>
+    <a href="{{ booking_email }}">{% if lang == "en" %}Email{% else %}Escribir{% endif %}</a>
     {% else %}
     <a href="{{ lang_prefix }}/contacto/">{% if lang == "en" %}Book us{% else %}Contratar{% endif %}</a>
     {% endif %}
