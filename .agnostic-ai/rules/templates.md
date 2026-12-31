@@ -22,4 +22,4 @@ paths:
 - Images use `<picture>` with a WebP `<source>`, a JPEG/PNG `<img>`, `width`, `height`, and native `loading="lazy"` below the fold. Never a JS-only `data-src`: crawlers miss it.
 - Pipe `config.base_url`, `section.permalink`, and `page.permalink` through `| safe` inside `<script type="application/ld+json">`. Tera escapes `&`, `<`, `>`, `"`, and `'` as entities, and script content is not decoded, so Google reads a corrupted URL.
 - The band entity is declared once as `"@id": "{{ config.base_url | safe }}/#band"`. Other JSON-LD references that `@id` instead of repeating the MusicGroup.
-- Concerts render from `data/concerts.toml` and FAQ from `data/faq.toml`, both visibly and as JSON-LD. Edit the data, never the generated markup.
+- Concerts render from `content/conciertos/*.md` (Spanish only, so read them with `get_section(..., lang="es")`) and FAQ from `data/faq.toml`, both visibly and as JSON-LD. Edit the data, never the generated markup.

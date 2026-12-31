@@ -36,6 +36,7 @@ __pycache__/
 /.claude/.agnostic-ai-permissions.json.bak
 /.claude/agent-memory-local/
 /.claude/agents/
+/.claude/hooks/
 /.claude/rules/
 /.claude/scheduled_tasks.lock
 /.claude/scheduled_tasks.lock.bak
@@ -48,6 +49,7 @@ __pycache__/
 /.codex/agents/
 /.codex/hooks.json
 /.codex/hooks.json.bak
+/.codex/hooks/
 /.codex/rules/
 /AGENTS.md
 /AGENTS.md.bak
@@ -55,3 +57,4 @@ __pycache__/
 /CLAUDE.md.bak
 /agnostic-ai.local.yaml
 # <<< agnostic-ai (managed) <<<
+node_modules/

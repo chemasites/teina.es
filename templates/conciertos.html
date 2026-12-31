@@ -44,23 +44,31 @@
 }
 </script>
 <script type="application/ld+json">
-{% set cdata = load_data(path="data/concerts.toml") %}
+{% set list = get_section(path="conciertos/_index.md", lang="es") %}
+{% set concerts = list.pages | sort(attribute="date") %}
 {% set today_num = now() | date(format="%Y%m%d") | int %}
-{% set upcoming = [c for c in cdata.concert | sort(attribute="date") if not c.private and c.date | replace(from="-", to="") | int >= today_num] %}
+{% set upcoming = [c for c in concerts if c.extra.access == "Público" and c.date | date(format="%Y%m%d") | int >= today_num] %}
 [
 {%- for c in upcoming %}
+    {%- set city = c.extra.city %}
+    {%- set place = c.extra.venue or city %}
+    {%- set day = c.date | date(format="%Y-%m-%d") %}
+    {#- Spain changes its clock twice a year, so the offset comes from the day of the concert -#}
+    {%- set start = day ~ "T" ~ c.extra.time ~ ":00" ~ (day ~ "T12:00:00Z") | date(format="%:z", timezone="Europe/Madrid") if c.extra.time else day %}
+    {%- set name = "Teína at " ~ place if lang == "en" else "Teína en " ~ place %}
+    {%- set about = "Teína live at " ~ place ~ ", " ~ city ~ ". Indie pop rock band from Calasparra, Murcia." if lang == "en" else "Teína en directo en " ~ place ~ ", " ~ city ~ ". Banda de indie pop rock de Calasparra, Murcia." %}
     {
         "@context": "https://schema.org",
         "@type": "MusicEvent",
-        "name": "Teína {% if lang == 'en' %}at{% else %}en{% endif %} {{ c.schema_name }}",
-        "startDate": "{{ c.schema_start }}",
-        "description": "{% if lang == 'en' %}Teína live at {{ c.schema_loc }}, {{ c.schema_city }}. Indie pop rock band from Calasparra, Murcia.{% else %}Teína en directo en {{ c.schema_loc }}, {{ c.schema_city }}. Banda de indie pop rock de Calasparra, Murcia.{% endif %}",
+        "name": {{ name | json_encode | replace(from="<", to="\\u003c") | safe }},
+        "startDate": "{{ start }}",
+        "description": {{ about | json_encode | replace(from="<", to="\\u003c") | safe }},
         "image": "{{ get_url(path='conciertos/conciertos-25.jpg') }}",
-        "location": { "@type": "Place", "name": "{{ c.schema_loc }}", "address": { "@type": "PostalAddress", "addressLocality": "{{ c.schema_city }}"{% if c.schema_region %}, "addressRegion": "{{ c.schema_region }}"{% endif %}, "addressCountry": "ES" } },
+        "location": { "@type": "Place", "name": {{ place | json_encode | replace(from="<", to="\\u003c") | safe }}, "address": { "@type": "PostalAddress", "addressLocality": {{ city | json_encode | replace(from="<", to="\\u003c") | safe }}{% if c.extra.region %}, "addressRegion": {{ c.extra.region | json_encode | replace(from="<", to="\\u003c") | safe }}{% endif %}, "addressCountry": "ES" } },
         "performer": { "@id": "{{ config.base_url | safe }}/#band" },
-        {#- Google discards an Offer without price, so emit it only once schema_price is set -#}
-        {%- if c.ticket_url and c.schema_price %}
-        "offers": { "@type": "Offer", "url": "{{ c.ticket_url }}", "price": "{{ c.schema_price }}", "priceCurrency": "EUR", "availability": "https://schema.org/InStock", "validFrom": "{{ c.schema_valid_from | default(value=c.date) }}" },
+        {#- Google discards an Offer without price, so emit it only once the price is set -#}
+        {%- if c.extra.url and c.extra.price %}
+        "offers": { "@type": "Offer", "url": {{ c.extra.url | json_encode | replace(from="<", to="\\u003c") | safe }}, "price": "{{ c.extra.price }}", "priceCurrency": "EUR", "availability": "https://schema.org/InStock", "validFrom": "{{ day }}" },
         {%- endif %}
         "eventStatus": "https://schema.org/EventScheduled",
         "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode"
@@ -92,8 +100,8 @@
 
     <section class="section" id="conciertos">
         <div class="wrap">
-        {% set cdata = load_data(path="data/concerts.toml") %}
-        {% set concerts = cdata.concert | sort(attribute="date") %}
+        {% set list = get_section(path="conciertos/_index.md", lang="es") %}
+{% set concerts = list.pages | sort(attribute="date") %}
         {% set months_es = ["", "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"] %}
         {% set months_en = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] %}
         {# Flat list of all concerts (sorted). base.html JS splits past into a
@@ -102,17 +110,19 @@
         <div class="events">
             <ul class="event-list">
                 {%- for c in concerts %}
-                {%- set parts = c.date | split(pat="-") %}
+                {%- set day = c.date | date(format="%Y-%m-%d") %}
+                {%- set parts = day | split(pat="-") %}
+                {%- set private = c.extra.access == "Privado" %}
                 {%- set m = parts[1] | int %}
-                <li class="event-item{% if c.private %} event-private{% endif %}" data-date="{{ c.date }}">
+                <li class="event-item{% if private %} event-private{% endif %}" data-date="{{ day }}">
                     <span class="event-date"><span class="event-day">{{ parts[2] | int }}</span> <span class="event-month">{% if lang == "en" %}{{ months_en[m] }}{% else %}{{ months_es[m] }}{% endif %}</span></span>
-                    <span class="event-venue">{{ c.display }}</span>
-                    {%- if c.private %}
+                    <span class="event-venue">{{ c.extra.city }}{% if c.extra.venue %} - {{ c.extra.venue }}{% endif %}</span>
+                    {%- if private %}
                     <span class="event-badge">{% if lang == "en" %}Private{% else %}Privado{% endif %}</span>
                     {%- else %}
-                    <span class="event-time">{{ c.time }}</span>
+                    <span class="event-time">{% if c.extra.time %}{{ c.extra.time | replace(from=":", to=".") }}h{% else %}--:--{% endif %}</span>
                     {%- endif %}
-                    <span class="event-actions">{% if c.ticket_url %}<a href="{{ c.ticket_url }}" target="_blank" rel="noopener noreferrer" class="ticket ticket--sm event-btn">{% if lang == "en" %}Tickets{% else %}Entradas{% endif %}<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M7 17L17 7M9 7h8v8"/></svg></a>{% endif %}</span>
+                    <span class="event-actions">{% if c.extra.url and not private %}<a href="{{ c.extra.url }}" target="_blank" rel="noopener noreferrer" class="ticket ticket--sm event-btn">{% if lang == "en" %}Tickets{% else %}Entradas{% endif %}<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M7 17L17 7M9 7h8v8"/></svg></a>{% endif %}</span>
                 </li>
                 {%- endfor %}
             </ul>

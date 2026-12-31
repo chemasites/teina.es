@@ -24,7 +24,7 @@ Teína sells a live show first: a two-hour set of reinterpreted Spanish and inte
 
 - Bilingual: Spanish default at `/`, English at `/en/`. Both versions carry the same facts.
 - Booking happens off-site, by phone or email. There is no form backend and no payment.
-- Concerts come from `data/concerts.toml` (managed with `scripts/concert.py`); past events collapse client-side; private events show a badge and no venue details.
+- Concerts are files in `content/conciertos/`, written by the band at `/admin/` or with `scripts/concert.py`; past events collapse client-side; private events show a badge and no venue details.
 - The site is updated through short requests to a Telegram bot, so content structures must stay data-driven and script-friendly (`scripts/concert.py`, `scripts/media.py`, `scripts/sitemap.py`).
 - Search matters: local SEO for "banda tributo indie pop rock Murcia", JSON-LD (MusicGroup with `@id /#band`, MusicEvent, FAQPage, VideoObject), image and video sitemap, `llms.txt`.
 

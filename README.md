@@ -26,7 +26,8 @@ The site is automatically deployed to GitHub Pages via GitHub Actions on push to
 
 Maintenance scripts live in [`scripts/`](scripts/README.md). Notably
 `scripts/concert.py` adds, removes, updates and lists concerts on the
-concerts page. See [scripts/README.md](scripts/README.md) for usage.
+concerts page. The band does the same from its own panel at `/admin/`
+([guide](GUIA.md)). See [scripts/README.md](scripts/README.md) for usage.
 
 ## AI assistants
 

@@ -39,9 +39,10 @@
 {% block content %}
 {% set lang_prefix = "/en" if lang == "en" else "" %}
 {% include "partials/navbar.html" %}
-{% set cdata = load_data(path="data/concerts.toml") %}
+{% set list = get_section(path="conciertos/_index.md", lang="es") %}
+{% set concerts = list.pages | sort(attribute="date") %}
 {% set today_num = now() | date(format="%Y%m%d") | int %}
-{% set upcoming = [c for c in cdata.concert | sort(attribute="date") if c.date | replace(from="-", to="") | int >= today_num] %}
+{% set upcoming = [c for c in concerts if c.date | date(format="%Y%m%d") | int >= today_num] %}
 {% set months_es = ["", "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"] %}
 {% set months_en = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] %}
 {% set days_es = ["", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"] %}
@@ -87,15 +88,17 @@
             </div>
             <ol class="date-rows">
                 {%- for c in upcoming[:8] %}
-                {%- set parts = c.date | split(pat="-") %}
+                {%- set day = c.date | date(format="%Y-%m-%d") %}
+                {%- set parts = day | split(pat="-") %}
+                {%- set private = c.extra.access == "Privado" %}
                 {%- set m = parts[1] | int %}
                 {%- set wd = c.date | date(format="%u") | int %}
-                <li data-date="{{ c.date }}">
-                    <a class="date-row{% if c.private %} date-row--private{% endif %}" href="{{ lang_prefix }}/conciertos/">
+                <li data-date="{{ day }}">
+                    <a class="date-row{% if private %} date-row--private{% endif %}" href="{{ lang_prefix }}/conciertos/">
                         <span class="date-row-day">{{ parts[2] | int }}</span>
                         <span class="date-row-when">{% if lang == "en" %}{{ months_en[m] }} {{ parts[0] }} <span class="date-row-weekday">{{ days_en[wd] }}</span>{% else %}{{ months_es[m] }} {{ parts[0] }} <span class="date-row-weekday">{{ days_es[wd] }}</span>{% endif %}</span>
-                        <span class="date-row-where">{{ c.display }}{% if c.time and not c.private %} <span class="date-row-time">{{ c.time }}</span>{% endif %}</span>
-                        <span class="date-row-meta">{% if c.private %}{% if lang == "en" %}Private event{% else %}Evento privado{% endif %}{% elif c.ticket_url %}{% if lang == "en" %}Tickets on sale{% else %}Entradas a la venta{% endif %}{% endif %}</span>
+                        <span class="date-row-where">{{ c.extra.city }}{% if c.extra.venue %} - {{ c.extra.venue }}{% endif %}{% if not private %} <span class="date-row-time">{% if c.extra.time %}{{ c.extra.time | replace(from=":", to=".") }}h{% else %}--:--{% endif %}</span>{% endif %}</span>
+                        <span class="date-row-meta">{% if private %}{% if lang == "en" %}Private event{% else %}Evento privado{% endif %}{% elif c.extra.url %}{% if lang == "en" %}Tickets on sale{% else %}Entradas a la venta{% endif %}{% endif %}</span>
                     </a>
                 </li>
                 {%- endfor %}
