@@ -44,10 +44,12 @@ function openPage(html, password) {
 function lockPage(root, secrets) {
   const page = path.join(root, 'admin', 'index.html');
   const door = path.join(root, 'clave', 'index.html');
-  const lacking = ['AUTHOR_PASSWORD', ...KEYS].filter(name => !secrets[name]?.trim());
+  // A site without photos has no repository for drafts, and its page no place for that key.
+  const keys = KEYS.filter(name => name !== 'AUTHOR_DRAFTS_TOKEN' || fs.readFileSync(page, 'utf8').includes(name));
+  const lacking = ['AUTHOR_PASSWORD', ...keys].filter(name => !secrets[name]?.trim());
   if (lacking.length) fs.rmSync(path.dirname(page), { recursive: true });
   else {
-    const html = KEYS.reduce((text, name) => fill(text, name, secrets[name].trim()), fs.readFileSync(page, 'utf8'));
+    const html = keys.reduce((text, name) => fill(text, name, secrets[name].trim()), fs.readFileSync(page, 'utf8'));
     fs.writeFileSync(page, sealPage(html, fs.readFileSync(door, 'utf8'), deriveKey(secrets.AUTHOR_PASSWORD)));
   }
   fs.rmSync(path.dirname(door), { recursive: true });

@@ -119,7 +119,7 @@ runChecks(async () => {
         ['Primer párrafo.', 'El patio, con negrita y {{ llaves }}.', 'Este texto va al lado de la foto.']);
       for (const photo of await reader.locator('.article-hero img, .article-body .media-left img').all()) await photo.evaluate(image => image.decode());
       assert.equal(await reader.locator('.article-hero img').count(), 1, 'the first photo is the cover');
-      assert.equal((await reader.content()).includes('web-borradores'), false, 'nothing names the private repository');
+      assert.equal((await reader.content()).includes('web-drafts'), false, 'nothing names the private repository');
       await reader.context().close();
       await visit(desktop);
       await desktop.locator('.desk-web').getByText('La casa del molino').waitFor();

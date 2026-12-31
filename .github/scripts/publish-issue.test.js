@@ -70,3 +70,44 @@ it('withdraws a post', async () => {
 it('says so when the text to withdraw is not on the site', async () => {
   await expect(publishIssue(issue('<!-- archivo: articulos/2020-01-01-nada.md tipo: articulo enviado: x -->\n\nRetirado de la web.'), options)).rejects.toThrow('No encuentro');
 });
+
+describe('a draft', () => {
+  const link = { title: 'Una entrevista', source: 'El Diario', url: 'https://example.com/a' };
+  const send = (fields, { mark = '', updated = '2026-12-31T10:00:00Z' } = {}) => ({
+    number: 31, created_at: '2026-12-28T10:00:00Z', updated_at: updated,
+    body: `<!-- archivo: nuevo tipo: enlace enviado: 2026-12-28T10:00:00Z${mark} -->\n\n${Object.entries(fields).map(([id, value]) => `### ${id}\n\n${value}`).join('\n\n')}`,
+  });
+  let root;
+  const folder = () => path.join(root, 'prensa');
+  const read = name => fs.readFileSync(path.join(folder(), name), 'utf8');
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'draft-'));
+    fs.mkdirSync(folder());
+  });
+  afterEach(() => fs.rmSync(root, { recursive: true }));
+  const publish = (...args) => publishIssue(send(...args), { root, staticRoot: root });
+
+  it('has no address or date until it is published, and says what it lacks', async () => {
+    expect(await publish(link, { mark: ' borrador' })).toMatchObject({ verb: 'draft', contentPath: '' });
+    expect(read('2026-12-28-una-entrevista.md')).toMatch(/description = ""\ndate = 2026-12-28\ndraft = true[\s\S]*unpublished = true\nundated = true/);
+    const done = await publish({ ...link, title: 'Gran entrevista', description: 'Hablamos.' });
+    expect(done).toMatchObject({ verb: 'update', contentPath: 'prensa/gran-entrevista/' });
+    expect(fs.readdirSync(folder())).toEqual(['2026-12-31-gran-entrevista.md']);
+    expect(read('2026-12-31-gran-entrevista.md')).not.toMatch(/draft|unpublished|undated/);
+  });
+
+  it('keeps its address when it was on the web before', async () => {
+    await publish({ ...link, description: 'Hablamos.' });
+    await publishIssue({ ...send({}), body: '<!-- archivo: nuevo tipo: enlace enviado: x -->\n\nRetirado de la web.' }, { root, staticRoot: root });
+    await publish({ ...link, title: 'Otra' }, { mark: ' borrador' });
+    expect(fs.readdirSync(folder())).toEqual(['2026-12-28-una-entrevista.md']);
+    expect(read('2026-12-28-una-entrevista.md')).not.toContain('unpublished');
+  });
+
+  it('cannot hide or delete what is on the web', async () => {
+    await publish({ ...link, description: 'Hablamos.' });
+    await expect(publish(link, { mark: ' borrador' })).rejects.toThrow('ya está en la web');
+    await expect(publishIssue({ ...send({}), body: '<!-- archivo: nuevo tipo: enlace enviado: x -->\n\nBorrado.' }, { root, staticRoot: root })).rejects.toThrow('Quítalo de la web');
+    expect(read('2026-12-28-una-entrevista.md')).not.toContain('draft');
+  });
+});

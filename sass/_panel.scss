@@ -437,6 +437,7 @@
 .desk-uncover,
 .desk-link button,
 .desk-discard,
+.desk-store,
 .desk-photo > button {
     @extend %desk-button;
 }
@@ -1116,6 +1117,24 @@
 
     .is-preview .desk-back {
         margin-right: auto;
+    }
+
+    // "Guardar borrador" is a long name, so the saved line goes under it.
+    .desk-bar .container:has(.desk-store:not([hidden])) {
+        padding-top: 0.4rem;
+        padding-bottom: 0.4rem;
+
+        .desk-back {
+            margin-right: auto;
+        }
+
+        .desk-saved {
+            padding: 0.25rem 0 0;
+
+            &:empty {
+                display: none;
+            }
+        }
     }
 
     // Under the buttons: a long warning, and the saved line of the preview, whose button is wider.

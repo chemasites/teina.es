@@ -6,8 +6,9 @@ import { KINDS, SUPPORT } from './kinds.js';
 import { openList } from './list.js';
 import { openPhotos } from './photos.js';
 import { openSheet } from './sheet.js';
+import { openShelf } from './shelf.js';
 import { lifeOf, postOf, posts } from './states.js';
-import { answer, issueBody, kindOf, missing, photosOf, readPost, titleOf, withdrawalBody } from './texts.js';
+import { DOING, answer, deletionBody, draftNeeds, issueBody, kindOf, missing, photosOf, readPost, titleOf, withdrawalBody } from './texts.js';
 
 // GitHub takes 65,536 characters in an issue.
 const LONGEST = 65000;
@@ -16,32 +17,35 @@ const STALE = 10 * 60 * 1000;
 
 const { api, site: siteName, siteKey, drafts: draftsName, draftsKey, lookEvery, saveAfter, saveEvery, built } = page.dataset;
 const site = connect({ api, repository: siteName, key: siteKey });
-const drafts = connect({ api, repository: draftsName, key: draftsKey });
+// Without it, drafts are posts of the site that Zola leaves out.
+const drafts = draftsName && connect({ api, repository: draftsName, key: draftsKey });
 
-// Texts on their way to GitHub, by their id.
+// Texts on their way to GitHub, by their id: { text, action }.
 const sending = new Map();
 
-const desk = openDesk({
+const drawText = id => {
+    drawList();
+    if (sheet.text?.id === id) sheet.drawSaved();
+};
+const onCopied = (id, copy) => {
+    if (sheet.text?.id === id) {
+        history.replaceState(null, '', `#${copy.id}`);
+        sheet.rename(copy);
+    }
+    watch(id);
+    watch(copy.id);
+    notice('Este borrador también se ha editado en otro dispositivo. Se han guardado las dos versiones.');
+};
+const desk = !drafts ? openShelf({ site, onChange: drawText, onCopied }) : openDesk({
     drafts,
     saveAfter: Number(saveAfter),
     saveEvery: Number(saveEvery),
-    onChange(id) {
-        drawList();
-        if (sheet.text?.id === id) sheet.drawSaved();
-    },
-    onCopied(id, copy) {
-        if (sheet.text?.id === id) {
-            history.replaceState(null, '', `#${copy.id}`);
-            sheet.rename(copy);
-        }
-        watch(id);
-        watch(copy.id);
-        notice('Este borrador también se ha editado en otro dispositivo. Se han guardado las dos versiones.');
-    },
+    onChange: drawText,
+    onCopied,
 });
-const photos = openPhotos({ drafts, onChange: () => sheet.photoChanged() });
+const photos = openPhotos({ drafts: drafts || site, onChange: () => sheet.photoChanged() });
 const list = openList({ desk, photos });
-const sheet = openSheet({ desk, photos, isSending: id => sending.has(id) });
+const sheet = openSheet({ desk, photos, hasShelf: !drafts, sendingState: id => DOING[sending.get(id)?.action] });
 
 // Not while a text covers it.
 const drawList = () => { if (!sheet.text) list.draw(); };
@@ -67,7 +71,7 @@ async function route() {
     const id = wanted();
     if (id === sheet.text?.id) return;
     const post = posts.get(id);
-    const known = sending.get(id) ?? desk.entries.get(id)?.text ?? (post && list.workingCopy(post));
+    const known = sending.get(id)?.text ?? desk.entries.get(id)?.text ?? (post && list.workingCopy(post));
     const kind = /^crear-(\w+)$/.exec(id)?.[1];
     if (KINDS[kind]) {
         const text = { id: `nuevo-${Date.now().toString(36)}`, kind, fields: Object.fromEntries(KINDS[kind].fields.map(field => [field.id, ''])), changed: '' };
@@ -132,12 +136,13 @@ async function send(action) {
     const { text } = sheet;
     if (sending.has(text.id)) return;
     const form = KINDS[text.kind].fields;
-    const left = action === 'publish' ? missing(form, text.fields) : [];
+    const needed = { publish: form, draft: draftNeeds(KINDS[text.kind]) }[action] ?? [];
+    const left = missing(action === 'draft' ? needed.map(field => ({ ...field, required: true })) : needed, text.fields);
     if (left.length) {
-        sheet.askFor(left);
+        sheet.askFor(left, action === 'draft' ? 'guardarlo' : undefined);
         return;
     }
-    sending.set(text.id, text);
+    sending.set(text.id, { text, action });
     sheet.message('Enviando…');
     sheet.drawActions();
     try {
@@ -147,11 +152,13 @@ async function send(action) {
             return;
         }
         const moment = new Date().toISOString();
+        // What the repository will have: without it, a text taken off with changes in it would look finished.
+        const isWhole = action === 'draft' || (action === 'withdraw' && (!text.changed || lifeOf(text) === 'published'));
         text.changed ||= moment;
         // What he types from here on is not in what is sent.
         const { changed } = text;
         const fields = { ...text.fields, image: photosOf(text)[0] ?? '' };
-        const body = action === 'withdraw' ? withdrawalBody(text, moment) : issueBody(form, { ...text, fields }, moment);
+        const body = { withdraw: withdrawalBody, delete: deletionBody }[action]?.(text, moment) ?? issueBody(form, { ...text, fields }, moment, { draft: action === 'draft' });
         if (body.length > LONGEST) {
             sheet.message(`El texto es demasiado largo para publicarlo de una vez: ocupa ${body.length.toLocaleString('es-ES')} caracteres y el máximo son ${LONGEST.toLocaleString('es-ES')}. Divídelo en dos.`);
             return;
@@ -161,7 +168,7 @@ async function send(action) {
             ? await site.send('PATCH', `/issues/${text.issue}`, { title, body, state: 'open' })
             : await site.send('POST', '/issues', { title, body });
         text.issue = issue.number;
-        text.sent = { action, at: issue.updated_at, changed };
+        text.sent = { action, at: issue.updated_at, changed, ...(!drafts && isWhole && { fields }) };
         delete text.result;
         desk.put(text);
         desk.save(text.id);
@@ -190,7 +197,16 @@ async function isPending(id) {
     try {
         const found = answer(await site.read(`/issues/${text.issue}/comments?per_page=100&since=${encodeURIComponent(text.sent.at)}`), location.origin);
         if (found && found.state !== 'recibido') {
+            if (found.state === 'borrado') {
+                await desk.remove(id);
+                if (sheet.text?.id === id) location.hash = '';
+                notice('El borrador se ha borrado.');
+                drawList();
+                return false;
+            }
             text.result = found;
+            text.stored = ['guardado', 'retirado'].includes(found.state) || (text.stored && found.state !== 'publicado');
+            if (!drafts && ['guardado', 'retirado'].includes(found.state)) Object.assign(text, { live: false, base: text.sent.fields });
             if (found.state === 'publicado') text.live = true;
             if (found.state === 'retirado') text.live = false;
             desk.put(text);
@@ -206,9 +222,14 @@ async function isPending(id) {
 }
 
 find('.desk-publish').addEventListener('click', () => send('publish'));
+find('.desk-store').addEventListener('click', () => send('draft'));
 sheet.twice(find('.desk-withdraw'), 'Sí, quitar de la web', () => send('withdraw'));
 sheet.twice(find('.desk-discard'), 'Sí, borrar', async () => {
-    const { id } = sheet.text;
+    const { id, stored } = sheet.text;
+    if (!drafts && stored) {
+        await send('delete');
+        return;
+    }
     try {
         await desk.remove(id);
         sheet.close();

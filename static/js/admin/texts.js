@@ -38,30 +38,39 @@ export function readPost(fields, markdown) {
 
 // The first line tells the publisher which post this is, of which kind, and when: the moment makes every sending a change,
 // so sending the same text again also works. Each field follows under its id, with the content last.
-const header = ({ file, kind }, moment) => `<!-- archivo: ${file || 'nuevo'} tipo: ${kind} enviado: ${moment} -->`;
+const header = ({ file, kind }, moment, mark = '') => `<!-- archivo: ${file || 'nuevo'} tipo: ${kind} enviado: ${moment}${mark} -->`;
 
-export function issueBody(fields, text, moment) {
+export function issueBody(fields, text, moment, { draft = false } = {}) {
     const value = ({ id }) => {
         const words = String(text.fields[id] ?? '').trim();
         return id === 'content' ? words : words.replace(/\s+/g, ' ');
     };
-    return [header(text, moment), ...fields.filter(field => value(field)).map(field => `### ${field.id}\n\n${value(field)}`)].join('\n\n');
+    return [header(text, moment, draft ? ' borrador' : ''), ...fields.filter(field => value(field)).map(field => `### ${field.id}\n\n${value(field)}`)].join('\n\n');
 }
 
 export const withdrawalBody = (text, moment) => `${header(text, moment)}\n\nRetirado de la web.`;
+
+export const deletionBody = (text, moment) => `${header(text, moment)}\n\nBorrado.`;
+
+// A draft may be half written, but its file needs a name: a title, and the date when that is the day of an event.
+export const draftNeeds = ({ fields, title_from: titleFrom = ['title'] }) => fields.filter(({ id, required }) => id === titleFrom[0] || (id === 'date' && required));
 
 export const missing = (form, fields) => form.filter(({ id, required }) => required && !String(fields[id] ?? '').trim());
 
 // After this long without an answer he can publish again: the answer may be lost.
 const SLOW = 15 * 60 * 1000;
 
+export const DOING = { publish: 'publishing', withdraw: 'withdrawing', draft: 'storing', delete: 'deleting' };
+
 // Where a text is in its life: what he sent last ({ action, at, changed }), what the site answered (see `answer`) and what he
 // has typed since. `onSite`: readers can see it, maybe as it was before.
-export function stateOf({ sent, result, changed }, onSite) {
+export function stateOf({ sent, result, changed, stored }, onSite) {
     if (sent && !result) {
         if (Date.now() - Date.parse(sent.at) > SLOW) return 'slow';
-        return sent.action === 'withdraw' ? 'withdrawing' : 'publishing';
+        return DOING[sent.action];
     }
+    if (stored && (result ? result.state === 'guardado' && changed === sent.changed : !changed)) return 'stored';
+    if (result?.state === 'guardado') return 'draft';
     if (result && result.state !== 'publicado') return { error: 'rejected', fallo: 'failed', retirado: 'withdrawn' }[result.state];
     if (result && changed === sent.changed) return 'published';
     return onSite ? 'edited' : 'draft';

@@ -29,7 +29,7 @@ export function openList({ desk, photos }) {
         const title = element('h3');
         title.append(link);
         const words = element('div', 'desk-row');
-        words.append(title, element('p', '', `${KINDS[text.kind].name} · ${describe(text, 'list')} ${isWaiting(state) ? '' : `Editado el ${when(text.changed)}.`}`));
+        words.append(title, element('p', '', `${KINDS[text.kind].name} · ${describe(text, 'list')} ${isWaiting(state) || !text.changed ? '' : `Editado el ${when(text.changed)}.`}`));
         row.append(words);
         if (text.result?.link) {
             const view = element('a', '', 'Ver');

@@ -1,13 +1,14 @@
 // Does every post fit what folio.json asks for? A change there could leave old posts that their author cannot correct.
 const fs = require('fs');
 const path = require('path');
-const { loadFolio } = require('./folio');
-const { isAdopted } = require('./site');
+const { loadFolio, needsDrafts } = require('./folio');
+const { configFile, isAdopted, readConfig } = require('./site');
 
 const PLACED = ['title', 'description', 'date', 'image', 'content'];
 
 function check(root) {
   const wrong = [];
+  if (configFile(root) && needsDrafts(loadFolio(root).kinds) && !/^drafts_repository = "/m.test(readConfig(root))) wrong.push('A kind has photos or a text, so the site needs drafts_repository, a private repository: author-access.js prepare');
   const templates = path.join(root, 'templates');
   const showing = isAdopted(root)
     ? fs.readdirSync(templates, { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.html') && !/^(admin|clave|components\/.*)\.html$/.test(name))
@@ -25,9 +26,10 @@ function check(root) {
       const say = words => wrong.push(`content/${section}/${name}: ${words}`);
       if (!/^\d{4}-\d\d-\d\d-[a-z0-9-]+\.md$/.test(name)) say('the name must be YYYY-MM-DD-words.md');
       const [, front = '', body = ''] = /^\+\+\+\n([\s\S]*?)\n\+\+\+\n?([\s\S]*)$/.exec(fs.readFileSync(path.join(folder, name), 'utf8')) ?? [];
+      const isDraft = /^draft = true$/m.test(front);
       for (const { id, required, options } of fields) {
         const value = id === 'content' ? body.trim() : new RegExp(`^${id}[ \\t]*=[ \\t]*"?(.*?)"?[ \\t]*$`, 'm').exec(front)?.[1];
-        if (required && !value) say(`lacks ${id}`);
+        if (required && !value && !isDraft) say(`lacks ${id}`);
         if (options && value && !options.includes(value)) say(`${id} is "${value}", which is not an option in folio.json`);
       }
     }

@@ -13,4 +13,5 @@ description: Use to add, change or remove a kind of text that the client publish
 3. Show the new fields in `templates/page.html` and `templates/components/cards.html`. They are in `page.extra`, and `check-folio.js` names the ones that no reader sees.
 4. Changing a kind with posts: a new required field, or an option that goes, leaves old posts that the client cannot correct. `check-folio.js` names them. Correct the posts in the same commit.
 5. To remove a kind: its entry in `folio.json`, its folder in `content/`, its photos in `static/images/`, and its name in `menu` and `show`. Ask first if it has posts of the client.
-6. Try it in `node .github/scripts/author-demo.cjs`: write one, publish it and look at the page. Then `verify-site`.
+6. The first field of type `image` or `content` in a site that had none: it now needs a private repository. Add `drafts_repository = "<owner>/<site>-drafts#main"` next to `repository`, run `author-access.js prepare`, and make its token.
+7. Try it in `node .github/scripts/author-demo.cjs`: write one, publish it and look at the page. Then `verify-site`.
