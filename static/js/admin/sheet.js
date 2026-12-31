@@ -31,7 +31,8 @@ function fit(field) {
     field.style.height = `${field.scrollHeight}px`;
 }
 
-export function openSheet({ desk, photos, isSending }) {
+// `hasShelf`: drafts are saved with a button, in the repository of the site.
+export function openSheet({ desk, photos, sendingState, hasShelf }) {
     // The text on the sheet, or null when the list is on screen.
     let open = null;
 
@@ -67,7 +68,7 @@ export function openSheet({ desk, photos, isSending }) {
     function drawSaved() {
         const { state } = desk.entries.get(open.id) ?? {};
         find('.desk-saved').dataset.state = state ?? '';
-        find('.desk-saved').textContent = { saved: 'Guardado', waiting: 'Guardando…', offline: 'Sin conexión. Guardado en este dispositivo.', refused: `Solo se ha guardado en este dispositivo. ${SUPPORT}` }[state] ?? '';
+        find('.desk-saved').textContent = { here: 'Guardado en este dispositivo', saved: hasShelf ? '' : 'Guardado', waiting: 'Guardando…', offline: 'Sin conexión. Guardado en este dispositivo.', refused: `Solo se ha guardado en este dispositivo. ${SUPPORT}` }[state] ?? '';
     }
 
     function drawTools() {
@@ -98,13 +99,16 @@ export function openSheet({ desk, photos, isSending }) {
     }
 
     function drawActions() {
-        const state = isSending(open.id) ? 'publishing' : lifeOf(open);
+        const state = sendingState(open.id) ?? lifeOf(open);
         const isOnSite = isLive(open);
         const { button } = STATES[state];
         const publish = find('.desk-publish');
         publish.disabled = Boolean(button);
         publish.textContent = button ?? 'Publicar';
         if (!button && isOnSite) publish.append(element('span', '', '\u00a0cambios'));
+        const store = find('.desk-store');
+        store.hidden = !hasShelf || isOnSite;
+        store.disabled = isWaiting(state) || state === 'stored';
         const withdraw = find('.desk-withdraw');
         withdraw.hidden = !isOnSite || isWaiting(state);
         withdraw.textContent = 'Quitar de la web';
@@ -137,8 +141,8 @@ export function openSheet({ desk, photos, isSending }) {
     }
 
     // What the form asks for and he has not written.
-    function askFor(missing) {
-        message(`Para publicar falta ${new Intl.ListFormat('es').format(missing.map(nameOf))}.`, { tone: 'missing' });
+    function askFor(missing, purpose = 'publicar') {
+        message(`Para ${purpose} falta ${new Intl.ListFormat('es').format(missing.map(nameOf))}.`, { tone: 'missing' });
         preview(false);
         // The text itself is not a field: it has the editor.
         const fields = missing.map(({ id }) => find(`[data-field="${id}"]`)).filter(Boolean);
@@ -151,6 +155,7 @@ export function openSheet({ desk, photos, isSending }) {
         page.classList.toggle('is-preview', on);
         editor.setEditable(!on);
         for (const field of fieldControls()) field.readOnly = on;
+        find('.desk-preview').hidden = hasShelf;
         find('.desk-preview').setAttribute('aria-pressed', String(on));
         find('.desk-preview').textContent = on ? 'Seguir editando' : 'Vista previa';
     }

@@ -4,7 +4,7 @@ const path = require('path');
 
 const TYPES = ['text', 'date', 'choice', 'url', 'image', 'content', 'time', 'number'];
 const TOP = ['title', 'description', 'date'];
-const RESERVED = ['draft', 'source_issue', 'path', 'slug', 'aliases', 'template', 'extra', 'noindex', 'private'];
+const RESERVED = ['draft', 'source_issue', 'path', 'slug', 'aliases', 'template', 'extra', 'noindex', 'private', 'unpublished', 'undated'];
 const NAME = /^[a-z][a-z0-9_]*$/;
 
 function mistakes({ kinds = undefined, support = undefined } = {}) {
@@ -52,4 +52,7 @@ function loadFolio(root = path.join(__dirname, '../..')) {
   return { ...folio, kinds: Object.fromEntries(folio.kinds.map(({ id, ...kind }) => [id, kind])) };
 }
 
-module.exports = { TOP, loadFolio, mistakes };
+// Photos wait in a private repository until their text is published. A site whose texts have none keeps its drafts itself.
+const needsDrafts = kinds => Object.values(kinds).some(({ fields }) => fields.some(({ type }) => ['image', 'content'].includes(type)));
+
+module.exports = { TOP, loadFolio, mistakes, needsDrafts };

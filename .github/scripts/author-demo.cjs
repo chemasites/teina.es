@@ -10,15 +10,15 @@ const os = require('node:os');
 const path = require('node:path');
 const { promisify } = require('node:util');
 const { sendAsset } = require('./browser-tools.cjs');
-const { failureStatus, publicationStatus, receivedStatus } = require('./publication-status');
-const { readConfig } = require('./site');
+const { failureStatus, publicationStatus, receivedStatus, storedStatus } = require('./publication-status');
+const { configFile, readConfig } = require('./site');
 
 const project = path.join(__dirname, '../..');
 const KEYS = { site: 'demo-site-key', drafts: 'demo-drafts-key' };
 // Milliseconds the page waits. The real site has longer ones.
 const QUICK = { 'look-every': 400, 'save-after': 150, 'save-every': 0 };
 
-async function startDemo({ port = 0, host = 'localhost', delay = 4000, fixture = false } = {}) {
+async function startDemo({ port = 0, host = 'localhost', delay = 4000, fixture = false, shelf = false } = {}) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'author-demo-'));
   // An adopted site may build from more folders than these scripts know.
   for (const name of fs.readdirSync(project).filter(name => !/^(\.|public$|node_modules$)/.test(name))) {
@@ -26,11 +26,18 @@ async function startDemo({ port = 0, host = 'localhost', delay = 4000, fixture =
   }
   // The checks bring their own kinds and posts, so they pass whatever a site has.
   if (fixture) fs.cpSync(path.join(__dirname, 'test'), work, { recursive: true });
+  // A site whose texts have no photos, and so no repository for drafts.
+  if (shelf) {
+    const folio = JSON.parse(fs.readFileSync(path.join(work, 'folio.json'), 'utf8'));
+    fs.writeFileSync(path.join(work, 'folio.json'), JSON.stringify({ ...folio, kinds: folio.kinds.filter(({ id }) => ['concierto', 'enlace'].includes(id)) }));
+    const settings = configFile(work);
+    fs.writeFileSync(settings, fs.readFileSync(settings, 'utf8').replace(/^drafts_repository = .*\n/m, ''));
+  }
   process.env.FOLIO_ROOT = work;
   const { publishIssue, FormError } = require('./publish-issue');
   const config = readConfig(work);
   const site = /^repository = "(.+)"$/m.exec(config)[1];
-  const drafts = /^drafts_repository = "([^#"]+)/m.exec(config)[1];
+  const drafts = /^drafts_repository = "([^#"]+)/m.exec(config)?.[1];
 
   const kept = new Map();
   const issues = [];
@@ -68,6 +75,11 @@ async function startDemo({ port = 0, host = 'localhost', delay = 4000, fixture =
           },
           log: () => {},
         });
+        if (['draft', 'delete'].includes(result.verb)) {
+          issue.state = 'closed';
+          say(issue, storedStatus(result));
+          return;
+        }
         await build();
         const status = publicationStatus({ deployed: true, withdrawn: !result.contentPath, pageUrl: `${origin}/${result.contentPath}`, runUrl });
         issue.state = status.state;
@@ -90,7 +102,8 @@ async function startDemo({ port = 0, host = 'localhost', delay = 4000, fixture =
       const file = decodeURIComponent(rest.slice('contents/'.length));
       if (repository === site) {
         const wanted = path.resolve(work, file);
-        return wanted.startsWith(path.join(work, 'content') + path.sep) && fs.existsSync(wanted) ? [200, fs.readFileSync(wanted)] : [404];
+        if (!wanted.startsWith(path.join(work, 'content') + path.sep) || !fs.existsSync(wanted)) return [404];
+        return [200, fs.statSync(wanted).isDirectory() ? fs.readdirSync(wanted).map(name => ({ name })) : fs.readFileSync(wanted)];
       }
       const known = kept.get(file);
       if (request.method === 'GET') {

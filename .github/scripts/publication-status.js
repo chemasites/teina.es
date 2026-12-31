@@ -27,4 +27,7 @@ function publicationStatus({ deployed, withdrawn, pageUrl, runUrl }) {
     body: `Contenido publicado: [ver la página](${pageUrl}).\n\n[Detalles de la publicación](${runUrl})${mark('publicado')}`,
   };
 }
-module.exports = { publicationStatus, receivedStatus, failureStatus };
+// Nothing on the web changes, so there is no deploy to wait for.
+const storedStatus = ({ verb }) => (verb === 'delete' ? `Borrador borrado.${mark('borrado')}` : `Guardado como borrador. No sale en la web.${mark('guardado')}`);
+
+module.exports = { storedStatus, publicationStatus, receivedStatus, failureStatus };

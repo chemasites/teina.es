@@ -45,7 +45,10 @@ if $browser; then
   node "$scripts/browser-checks.cjs" "$tmp/public"
   node "$scripts/panel-checks.cjs"
   # The long checks prove the core with the pages of zola-folio, and an adopted site has others.
-  if $core && ! grep -q '"adopted": true' folio.lock.json 2>/dev/null; then node "$scripts/author-checks.cjs"; fi
+  if $core && ! grep -q '"adopted": true' folio.lock.json 2>/dev/null; then
+    node "$scripts/author-checks.cjs"
+    node "$scripts/shelf-checks.cjs"
+  fi
 fi
 node "$scripts/check-example.js" --warn
 echo "All checks passed"

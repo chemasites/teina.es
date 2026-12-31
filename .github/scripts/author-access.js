@@ -10,15 +10,16 @@ const { readConfig } = require('./site');
 
 const project = path.join(__dirname, '../..');
 const config = readConfig(project);
-const setting = name => new RegExp(`^${name} = "(.+)"$`, 'm').exec(config)[1];
+const setting = name => new RegExp(`^${name} = "(.+)"$`, 'm').exec(config)?.[1];
 const SITE = setting('repository');
-const [DRAFTS, BRANCH = 'main'] = setting('drafts_repository').split('#');
+// A site without photos has no repository for drafts, and one key less.
+const [DRAFTS, BRANCH = 'main'] = setting('drafts_repository')?.split('#') ?? [];
 const NAME = new URL(setting('base_url')).hostname;
 const PAGE = `${setting('base_url')}/admin/`;
 
 // `may` and `mayNot` are empty writes. They change nothing: GitHub answers 422 to a token that can write there.
 const TOKENS = {
-  drafts: {
+  ...(DRAFTS && { drafts: {
     secret: 'AUTHOR_DRAFTS_TOKEN',
     name: `${NAME} drafts`,
     repository: DRAFTS,
@@ -26,7 +27,7 @@ const TOKENS = {
     sees: [DRAFTS],
     may: ['PUT', `/repos/${DRAFTS}/contents/textos/nada.json`],
     mayNot: ['POST', `/repos/${SITE}/issues`],
-  },
+  } }),
   issues: {
     secret: 'AUTHOR_ISSUES_TOKEN',
     name: `${NAME} issues`,
@@ -68,8 +69,8 @@ async function changePassword(password, tools) {
 
 // GitHub answers with a list also when something is not there, so what is missing is not an error.
 function look({ gh }) {
-  const [owner, name] = DRAFTS.split('/');
-  const repository = JSON.parse(gh(['repo', 'list', owner, '--limit', '1000', '--json', 'name,visibility,defaultBranchRef'])).find(one => one.name === name);
+  const [owner, name] = DRAFTS?.split('/') ?? [];
+  const repository = DRAFTS && JSON.parse(gh(['repo', 'list', owner, '--limit', '1000', '--json', 'name,visibility,defaultBranchRef'])).find(one => one.name === name);
   const authors = JSON.parse(gh(['variable', 'list', '--repo', SITE, '--json', 'name,value'])).find(one => one.name === 'FOLIO_AUTHORS')?.value;
   const secrets = JSON.parse(gh(['secret', 'list', '--repo', SITE, '--json', 'name,updatedAt']));
   return { repository, authors, secrets };
@@ -85,15 +86,15 @@ function checkRepository({ visibility, defaultBranchRef }) {
 function prepare(tools) {
   const { repository, authors } = look(tools);
   if (repository) checkRepository(repository);
-  else {
+  else if (DRAFTS) {
     tools.gh(['repo', 'create', DRAFTS, '--private', '--add-readme', '--description', `Drafts and photos of ${NAME}. Its panel writes here.`]);
     checkRepository(look(tools).repository ?? {});
   }
-  tools.say(`${DRAFTS}: ${repository ? 'was there' : 'made'}, private.`);
+  if (DRAFTS) tools.say(`${DRAFTS}: ${repository ? 'was there' : 'made'}, private.`);
   const account = tools.gh(['api', 'user', '--jq', '.login']).trim();
   if (!authors) tools.gh(['variable', 'set', 'FOLIO_AUTHORS', '--repo', SITE, '--body', account]);
   else if (!authors.split(',').includes(account)) throw new Error(`FOLIO_AUTHORS is ${authors}, without ${account}. The keys must belong to an account of that list.`);
-  tools.say(`FOLIO_AUTHORS: ${authors || account}. The two keys must be of that account.`);
+  tools.say(`FOLIO_AUTHORS: ${authors || account}. Every key must be of that account.`);
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -102,8 +103,9 @@ function status(tools, now = Date.now()) {
   const { repository, authors, secrets } = look(tools);
   const line = (done, name, note) => tools.say(`${done ? 'ok     ' : 'MISSING'} ${name}: ${note}`);
   const open = repository && repository.visibility !== 'PRIVATE';
-  line(repository && !open, `repository ${DRAFTS}`, open ? 'IS NOT PRIVATE' : repository ? 'private' : 'run `prepare`');
-  if (DRAFTS !== `${SITE}-drafts`) tools.say(`        Other sites call it ${SITE}-drafts.`);
+  if (DRAFTS) line(repository && !open, `repository ${DRAFTS}`, open ? 'IS NOT PRIVATE' : repository ? 'private' : 'run `prepare`');
+  else tools.say('        Drafts stay in the repository of the site: its texts have no photos.');
+  if (DRAFTS && DRAFTS !== `${SITE}-drafts`) tools.say(`        Other sites call it ${SITE}-drafts.`);
   line(authors, 'variable FOLIO_AUTHORS', authors || 'run `prepare`');
   for (const [kind, { secret }] of Object.entries(TOKENS)) {
     const stored = secrets.find(one => one.name === secret);
@@ -159,7 +161,7 @@ const commands = {
     for (const kind of Object.keys(TOKENS)) console.log(`${kind}, only for ${TOKENS[kind].repository}:\n${link(kind)}\n`);
   },
   async token(kind) {
-    if (!TOKENS[kind]) throw new Error('Say which one: `token drafts` or `token issues`.');
+    if (!TOKENS[kind]) throw new Error('Say which one: ' + Object.keys(TOKENS).map(name => `\`token ${name}\``).join(' or '));
     const token = paste();
     if (!/^github_pat_\w{60,}$/.test(token)) throw new Error('There is no GitHub token in the clipboard. Copy it and run this again.');
     const wrong = await problems(kind, token);
@@ -170,7 +172,7 @@ const commands = {
   },
   async deploy() {
     await deploy(tools);
-    if (!/data-sealed/.test(await tools.read(PAGE))) throw new Error('The page is not on the web: one of the three secrets is missing.');
+    if (!/data-sealed/.test(await tools.read(PAGE))) throw new Error('The page is not on the web: a secret is missing: run `status`.');
     console.log('Done: the page is on the web with what is stored now.');
   },
 };

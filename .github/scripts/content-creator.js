@@ -33,6 +33,10 @@ function findIssueFile(issueNumber, fs = require('fs'), root = 'content') {
 const NAMED_FILE = new RegExp(`^<!-- archivo: ((?:${SECTIONS.join('|')})/\\d{4}-\\d{2}-\\d{2}-[\\w-]+\\.md) `);
 const namedFile = body => NAMED_FILE.exec(body || '')?.[1] ?? null;
 
+const isDeletion = body => /^<!-- archivo: .* -->\s+Borrado\.\s*$/.test(body || '');
+const isDraft = body => /^<!-- archivo: \S+ tipo: \w+ enviado: \S+ borrador -->/.test(body || '');
+const isHidden = text => /^draft = true$/m.test(frontMatter(text));
+
 const isWithdrawal = body => /^<!-- archivo: .* -->\s+Retirado de la web\.\s*$/.test(body || '');
 
 function findPost({ issueNumber, file }, fs, root) {
@@ -71,7 +75,7 @@ function keepUnknown(before, { content, optional = [], titleFrom = undefined }) 
       return written ? old.top.find(([name]) => name === key) : [key, raw];
     });
   }
-  const known = new Set(['draft', ...optional, ...[...now.top, ...now.extra].map(([key]) => key)]);
+  const known = new Set(['draft', 'unpublished', 'undated', ...optional, ...[...now.top, ...now.extra].map(([key]) => key)]);
   const kept = part => writeEntries(old[part].filter(([key]) => !known.has(key)));
   return writePost(`${writeEntries(now.top)}\n${kept('top')}`, writeEntries(now.extra) + kept('extra'), old.links, now.body || old.body);
 }
@@ -83,6 +87,23 @@ function contentPath(filename, keepDates = keepsDates(process.env.FOLIO_ROOT || 
   return `${path.basename(path.dirname(filename))}/${keepDates ? name : withoutDate(name)}/`;
 }
 
+// What a draft says of itself under [extra]: it was never on the web, or its author has not chosen a date.
+const hasMark = (text, mark) => new RegExp(`^${mark} = true$`, 'm').test(frontMatter(text));
+const withoutMark = (text, mark) => text.replace(new RegExp(`^${mark} = true\\n`, 'm'), '');
+function isUndated({ body, number }, fs = require('fs'), root = 'content') {
+  const existing = findPost({ issueNumber: number, file: namedFile(body) }, fs, root);
+  return Boolean(existing) && hasMark(fs.readFileSync(existing, 'utf8'), 'undated');
+}
+
+// Two posts with one address stop the whole build. `own` is the file that this text leaves.
+function refuseTaken(filename, { title }, fs, own = '') {
+  const folder = path.dirname(filename);
+  const others = fs.existsSync(folder) ? fs.readdirSync(folder).filter(name => name.endsWith('.md') && ![path.basename(own), own ? '' : path.basename(filename)].includes(name)) : [];
+  if (others.some(name => contentPath(path.join(folder, name)) === contentPath(filename))) {
+    throw new FormError(`Ya hay otro texto que se llama "${title}". Cámbialo un poco para distinguirlos.`);
+  }
+}
+
 // An edited issue rewrites the file it created. The filename stays, so the
 // public URL survives a new title or date.
 function saveContent(result, fs = require('fs'), root = 'content') {
@@ -91,20 +112,24 @@ function saveContent(result, fs = require('fs'), root = 'content') {
     if (path.basename(path.dirname(existing)) !== result.section) {
       throw new Error(`Issue #${result.issueNumber} already owns ${existing}, which is not in ${result.section}.`);
     }
-    const content = keepUnknown(fs.readFileSync(existing, 'utf8'), result);
-    fs.writeFileSync(existing, content);
-    return { ...result, filename: existing, content, updated: true };
+    const before = fs.readFileSync(existing, 'utf8');
+    if (result.draft && !isHidden(before)) throw new FormError('Este texto ya está en la web. Publica los cambios, o quítalo de la web antes de guardarlo como borrador.');
+    // Nobody has the address of a text that was never on the web, so its file follows its title and its date.
+    const isNew = hasMark(before, 'unpublished');
+    const content = keepUnknown(before, isNew ? result : { ...result, content: withoutMark(result.content, 'unpublished') });
+    const filename = isNew ? path.join(root, path.relative('content', result.filename)) : existing;
+    if (filename !== existing) {
+      refuseTaken(filename, result, fs, existing);
+      fs.rmSync(existing);
+    }
+    fs.writeFileSync(filename, content);
+    return { ...result, filename, content, updated: true };
   }
   if (result.file) {
     throw new FormError('No encuentro en la web el texto que quieres corregir.');
   }
   const filename = path.join(root, result.file ?? path.relative('content', result.filename));
-  // Two posts with one address stop the whole build.
-  const folder = path.dirname(filename);
-  const others = fs.existsSync(folder) ? fs.readdirSync(folder).filter(name => name.endsWith('.md') && name !== path.basename(filename)) : [];
-  if (others.some(name => contentPath(path.join(folder, name)) === contentPath(filename))) {
-    throw new FormError(`Ya hay otro texto que se llama "${result.title}". Cámbialo un poco para distinguirlos.`);
-  }
+  refuseTaken(filename, result, fs);
   try {
     fs.writeFileSync(filename, result.content, { flag: 'wx' });
   } catch (error) {
@@ -124,6 +149,15 @@ function withdrawContent(body, issueNumber, fs = require('fs'), root = 'content'
   const { top, extra, links, body: article } = readParts(text);
   const without = (entries, name) => writeEntries(entries.filter(([key]) => key !== name));
   fs.writeFileSync(existing, writePost(`${without(top, 'draft')}draft = true\n\n`, `source_issue = ${issueNumber}\n${without(extra, 'source_issue')}`, links, article));
+  return existing;
+}
+
+// Only a draft: what readers can see is taken off first.
+function deleteDraft(body, issueNumber, fs = require('fs'), root = 'content') {
+  const existing = findPost({ issueNumber, file: namedFile(body) }, fs, root);
+  if (!existing) throw new FormError('No encuentro el borrador que quieres borrar.');
+  if (!isHidden(fs.readFileSync(existing, 'utf8'))) throw new FormError('Este texto está en la web. Quítalo de la web antes de borrarlo.');
+  fs.rmSync(existing);
   return existing;
 }
 
@@ -184,10 +218,12 @@ function createContent(body, { defaultDate = undefined, issueNumber = undefined 
   const { kind, values } = readBody(body);
   const { section, fields, title_from: titleFrom } = KINDS[kind];
   const file = namedFile(body);
+  const draft = isDraft(body);
   if (file && path.dirname(file) !== section) throw new FormError('Un texto publicado no puede cambiar de tipo.');
   for (const { id, label, type, required, options } of fields) {
     const value = values[id] ?? '';
-    if (required && !value) throw new FormError(`Falta un campo obligatorio: ${label}`);
+    // A draft may be half written. Its title is checked below, and an event has no day to assume.
+    if (required && !value && (!draft || id === 'date')) throw new FormError(`Falta un campo obligatorio: ${label}`);
     if (!value) continue;
     if (options && !options.includes(value)) throw new FormError(`${label}: elige una de las opciones.`);
     if (type === 'date' && !readDate(value)) throw new FormError(`${label}: la fecha no es válida.`);
@@ -197,7 +233,8 @@ function createContent(body, { defaultDate = undefined, issueNumber = undefined 
     if (type === 'image' && !isAddress(value) && !/^images\/(?:[\w-]+\/)*[\w.-]+$/.test(value)) throw new FormError(`${label}: no reconozco esa foto.`);
   }
   if (titleFrom) values.title = makeTitle(titleFrom, values);
-  values.description ||= values.title;
+  // A draft shows that its summary is not written yet.
+  values.description ||= draft && !titleFrom ? '' : values.title;
   if (!slugify(values.title)) throw new FormError('El título debe contener letras o números.');
   const date = readDate(values.date || defaultDate || new Date().toISOString().slice(0, 10));
   if (!date) throw new FormError('La fecha no es válida.');
@@ -205,13 +242,14 @@ function createContent(body, { defaultDate = undefined, issueNumber = undefined 
 
   const extra = fields.map(({ id }) => id).filter(id => ![...TOP, 'content'].includes(id));
   const lines = [
-    `title = ${tomlString(values.title)}`, `description = ${tomlString(values.description)}`, `date = ${date}`, '', '[extra]',
+    `title = ${tomlString(values.title)}`, `description = ${tomlString(values.description)}`, `date = ${date}`, ...(draft ? ['draft = true'] : []), '', '[extra]',
     ...(issueNumber ? [`source_issue = ${issueNumber}`] : []),
+    ...(draft ? ['unpublished = true'] : []), ...(draft && !values.date ? ['undated = true'] : []),
     ...extra.filter(id => values[id]).map(id => `${id} = ${tomlString(values[id])}`),
   ];
   const text = values.content && `\n${onlyText(values.content)}\n`;
   // An empty field leaves the post, so every one it may leave empty is named.
-  return { filename: `content/${section}/${date}-${slugify(values.title)}.md`, content: `+++\n${lines.join('\n')}\n+++\n${text}`, section, optional: extra, titleFrom, title: values.title, issueNumber, file };
+  return { filename: `content/${section}/${date}-${slugify(values.title)}.md`, content: `+++\n${lines.join('\n')}\n+++\n${text}`, section, optional: extra, titleFrom, draft, title: values.title, issueNumber, file };
 }
 
-module.exports = { FormError, contentPath, createContent, isWithdrawal, saveContent, slugify, withdrawContent };
+module.exports = { FormError, contentPath, createContent, deleteDraft, isDeletion, isUndated, isWithdrawal, saveContent, slugify, withdrawContent };

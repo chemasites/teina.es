@@ -1,6 +1,6 @@
 # Guía para publicar conciertos
 
-Todo se hace desde una página: **https://teina.es/admin/**. Guárdala en favoritos o en la pantalla de inicio del móvil. Se abre con una contraseña que el navegador recuerda. Si pasas más de una semana sin entrar, puede que te la vuelva a pedir.
+Todo se hace desde una página: **https://teina.es/admin/**. Guárdala en favoritos o en la pantalla de inicio del móvil. Se abre con una contraseña que el navegador recuerda.
 
 ## Añadir un concierto
 
@@ -12,11 +12,18 @@ Si aún no sabes la hora, déjala vacía. La web muestra "--:--" hasta que la po
 
 El precio va en euros y solo con el número. Escribe 0 si es gratis. Google enseña las entradas en sus resultados cuando hay enlace y precio.
 
+## Borradores
+
+- Lo que escribes se queda en ese dispositivo, aunque cierres la página.
+- Para seguir en otro dispositivo, o para que lo vea el resto del grupo, toca **Guardar borrador**. Necesita la fecha y la ciudad. Tarda cerca de un minuto y aparece en **Borradores**.
+- Un borrador no sale en la web, pero no es secreto: se guarda en un sitio público.
+- Si dos personas cambian el mismo borrador a la vez, aparecen las dos versiones. Quédate con una y borra la otra.
+
 ## Conciertos privados
 
 La web enseña la fecha, la ciudad, la sala si la escribes, y la etiqueta "Privado". No enseña la hora ni el enlace.
 
-Todo lo que publicas queda guardado en un sitio público, aunque luego lo quites. No escribas nombres ni direcciones de particulares.
+Todo lo que publicas o guardas como borrador queda en un sitio público, aunque luego lo quites. No escribas nombres ni direcciones de particulares.
 
 ## Cambiar o quitar un concierto
 
@@ -28,6 +35,5 @@ Los conciertos pasados no hay que quitarlos: la web los mueve sola a la lista de
 ## Si algo falla
 
 - **No ves el cambio en la web:** espera 2 minutos y recarga la página.
-- **Te quedas sin conexión:** sigue escribiendo. Se guarda en ese dispositivo y se envía cuando vuelve la conexión.
-- **Un borrador sale dos veces, la segunda como "otra versión":** alguien lo ha editado a la vez en otro dispositivo. Quédate con una y borra la otra.
-- **Has olvidado la contraseña, o la página dice que solo guarda en ese dispositivo:** avisa a quien lleva la web.
+- **Te quedas sin conexión:** lo que has escrito sigue en ese dispositivo. Publícalo cuando vuelva.
+- **Has olvidado la contraseña:** avisa a quien lleva la web.

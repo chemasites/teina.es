@@ -40,10 +40,16 @@ it.each(Object.keys(SECRETS))('leaves the page out, and says so, without %s', na
   expect(fs.existsSync(file('articulos'))).toBe(true);
 });
 
+it('asks for one key when the site keeps its drafts itself', () => {
+  fs.writeFileSync(file('admin'), '<div data-site-key=AUTHOR_ISSUES_TOKEN></div>');
+  expect(lockPage(root, { ...SECRETS, AUTHOR_DRAFTS_TOKEN: '' })).toEqual([]);
+  expect(openPage(read('admin'), SECRETS.AUTHOR_PASSWORD)).toBe('<div data-site-key=llave-uno></div>');
+});
+
 it('stops when the page or the door has no place for what goes in', () => {
   fs.writeFileSync(file('clave'), '<form></form>');
   expect(() => lockPage(root, SECRETS)).toThrow('SEALED_PAGE');
   fs.writeFileSync(file('clave'), DOOR);
   fs.writeFileSync(file('admin'), '<h1>Escribir</h1>');
-  expect(() => lockPage(root, SECRETS)).toThrow('AUTHOR_DRAFTS_TOKEN');
+  expect(() => lockPage(root, SECRETS)).toThrow('AUTHOR_ISSUES_TOKEN');
 });

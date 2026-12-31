@@ -3,7 +3,7 @@ name: rotate-author-access
 description: Use to change the password of the author's page /admin/, to renew its two GitHub tokens, or when someone else may have had either ("cambiar la contraseña", "rotar las llaves", "alguien tiene la contraseña").
 ---
 
-`/admin/` opens with a password. Behind it are two GitHub tokens. Anyone who entered could have copied them, and they keep working after the password changes. Ask why it has to change if the user has not said:
+`/admin/` opens with a password. Behind it are two GitHub tokens, or only the one for issues when the site keeps its drafts itself (`status` says it). Anyone who entered could have copied them, and they keep working after the password changes. Ask why it has to change if the user has not said:
 
 | Why | Follow |
 | --- | --- |

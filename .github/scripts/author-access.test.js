@@ -1,10 +1,10 @@
-const path = require('path');
+// Names of its own: a site may have no repository for drafts.
+jest.mock('./site', () => ({ readConfig: () => ['base_url = "https://elolmo.example"', 'repository = "casa/elolmo.example"', global.withoutDrafts ? '' : 'drafts_repository = "casa/elolmo.example-drafts#main"'].join('\n') }));
 const { readConfig } = require('./site');
 const { deriveKey, sealPage } = require('./lock-page');
 const { changePassword, deploy, link, prepare, problems, randomPassword, status } = require('./author-access');
 
-// Whatever the names of this site are.
-const config = readConfig(path.join(__dirname, '../..'));
+const config = readConfig('');
 const [SITE, DRAFTS] = ['repository', 'drafts_repository'].map(name => new RegExp(`^${name} = "([^#"]+)`, 'm').exec(config)[1]);
 
 const DOOR = '<form data-sealed=SEALED_PAGE></form>';
@@ -142,4 +142,23 @@ describe('what a site needs before the keys', () => {
     expect(old.said.join('\n')).toMatch(/DRAFTS_TOKEN: EXPIRES in about 20 days[\s\S]*ISSUES_TOKEN: lasts about 354 days/);
     expect(old.made).toEqual([]);
   });
+});
+
+it('asks a site without photos for one key and no repository', () => {
+  global.withoutDrafts = true;
+  let access;
+  jest.isolateModules(() => { access = require('./author-access'); });
+  delete global.withoutDrafts;
+  const said = [];
+  const made = [];
+  const gh = args => {
+    if (args[1] === 'list') return '[]';
+    if (args[0] === 'api') return 'ana';
+    made.push(args.slice(0, 3).join(' '));
+    return '';
+  };
+  access.status({ gh, say: words => said.push(words) });
+  expect(said.filter(words => words.startsWith('MISSING')).map(words => words.split(':')[0].split(' ').at(-1))).toEqual(['FOLIO_AUTHORS', 'AUTHOR_ISSUES_TOKEN', 'AUTHOR_PASSWORD']);
+  access.prepare({ gh, say: () => {} });
+  expect(made).toEqual(['variable set FOLIO_AUTHORS']);
 });

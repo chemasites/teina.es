@@ -24,8 +24,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FOLDER = ROOT / "content" / "conciertos"
-FIELD_ORDER = ["source_issue", "city", "access", "venue", "time", "region",
-               "url", "price"]
+FIELD_ORDER = ["source_issue", "unpublished", "city", "access", "venue",
+               "time", "region", "url", "price"]
 
 
 def load():
@@ -46,8 +46,8 @@ def slugify(text):
 
 
 def toml_value(value):
-    # JSON escapes are valid in TOML
-    return str(value) if isinstance(value, int) else json.dumps(value, ensure_ascii=False)
+    # Numbers, booleans and escapes are written the same in JSON and TOML
+    return json.dumps(value, ensure_ascii=False)
 
 
 def make_title(c):
@@ -66,7 +66,7 @@ def save(c):
 
 
 def is_private(c):
-    return c["access"] == "Privado"
+    return c.get("access") == "Privado"
 
 
 def cmd_add(args):
@@ -128,7 +128,7 @@ def cmd_list(_args):
     for idx, c in enumerate(load(), start=1):
         status = "PRIVATE" if is_private(c) else c.get("time", "--:--")
         if c["draft"]:
-            status = "WITHDRAWN"
+            status = "DRAFT"
         rows.append((str(idx), c["date"], make_title(c), status,
                      c.get("url", "")))
     headers = ("ID", "DATE", "VENUE", "TIME/STATUS", "TICKET")
