@@ -1,6 +1,6 @@
 // Changes what opens the author's page, its password and its two GitHub tokens, publishes it again and checks it. None of
 // them is ever printed. For a Mac with `gh`. When to use what: .agnostic-ai/skills/rotate-author-access.md
-// Usage: node author-access.js password | links | token drafts | token issues | deploy
+// Usage: node author-access.js status | prepare | password | links | token drafts | token issues | deploy
 const { execFileSync } = require('child_process');
 const { randomInt } = require('crypto');
 const fs = require('fs');
@@ -12,7 +12,7 @@ const project = path.join(__dirname, '../..');
 const config = readConfig(project);
 const setting = name => new RegExp(`^${name} = "(.+)"$`, 'm').exec(config)[1];
 const SITE = setting('repository');
-const [DRAFTS] = setting('drafts_repository').split('#');
+const [DRAFTS, BRANCH = 'main'] = setting('drafts_repository').split('#');
 const NAME = new URL(setting('base_url')).hostname;
 const PAGE = `${setting('base_url')}/admin/`;
 
@@ -20,7 +20,7 @@ const PAGE = `${setting('base_url')}/admin/`;
 const TOKENS = {
   drafts: {
     secret: 'AUTHOR_DRAFTS_TOKEN',
-    name: `Borradores de ${NAME}`,
+    name: `${NAME} drafts`,
     repository: DRAFTS,
     permission: 'contents',
     sees: [DRAFTS],
@@ -29,7 +29,7 @@ const TOKENS = {
   },
   issues: {
     secret: 'AUTHOR_ISSUES_TOKEN',
-    name: `Publicar en ${NAME}`,
+    name: `${NAME} issues`,
     repository: SITE,
     permission: 'issues',
     sees: [],
@@ -66,6 +66,55 @@ async function changePassword(password, tools) {
   tools.say('Done: the page on the web opens with the new password, and no longer with the old one.');
 }
 
+// GitHub answers with a list also when something is not there, so what is missing is not an error.
+function look({ gh }) {
+  const [owner, name] = DRAFTS.split('/');
+  const repository = JSON.parse(gh(['repo', 'list', owner, '--limit', '1000', '--json', 'name,visibility,defaultBranchRef'])).find(one => one.name === name);
+  const authors = JSON.parse(gh(['variable', 'list', '--repo', SITE, '--json', 'name,value'])).find(one => one.name === 'FOLIO_AUTHORS')?.value;
+  const secrets = JSON.parse(gh(['secret', 'list', '--repo', SITE, '--json', 'name,updatedAt']));
+  return { repository, authors, secrets };
+}
+
+function checkRepository({ visibility, defaultBranchRef }) {
+  if (visibility !== 'PRIVATE') throw new Error(`${DRAFTS} is not private. Drafts and photos would be public: make it private or choose another one.`);
+  const branch = defaultBranchRef?.name;
+  if (branch !== BRANCH) throw new Error(`The main branch of ${DRAFTS} is ${branch || 'missing'}, and drafts_repository says ${BRANCH}.`);
+}
+
+// The private repository of the drafts and who may publish. It changes nothing that is there already.
+function prepare(tools) {
+  const { repository, authors } = look(tools);
+  if (repository) checkRepository(repository);
+  else {
+    tools.gh(['repo', 'create', DRAFTS, '--private', '--add-readme', '--description', `Drafts and photos of ${NAME}. Its panel writes here.`]);
+    checkRepository(look(tools).repository ?? {});
+  }
+  tools.say(`${DRAFTS}: ${repository ? 'was there' : 'made'}, private.`);
+  const account = tools.gh(['api', 'user', '--jq', '.login']).trim();
+  if (!authors) tools.gh(['variable', 'set', 'FOLIO_AUTHORS', '--repo', SITE, '--body', account]);
+  else if (!authors.split(',').includes(account)) throw new Error(`FOLIO_AUTHORS is ${authors}, without ${account}. The keys must belong to an account of that list.`);
+  tools.say(`FOLIO_AUTHORS: ${authors || account}. The two keys must be of that account.`);
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+// What the access of this site has and what it lacks, with the command that puts it.
+function status(tools, now = Date.now()) {
+  const { repository, authors, secrets } = look(tools);
+  const line = (done, name, note) => tools.say(`${done ? 'ok     ' : 'MISSING'} ${name}: ${note}`);
+  const open = repository && repository.visibility !== 'PRIVATE';
+  line(repository && !open, `repository ${DRAFTS}`, open ? 'IS NOT PRIVATE' : repository ? 'private' : 'run `prepare`');
+  if (DRAFTS !== `${SITE}-drafts`) tools.say(`        Other sites call it ${SITE}-drafts.`);
+  line(authors, 'variable FOLIO_AUTHORS', authors || 'run `prepare`');
+  for (const [kind, { secret }] of Object.entries(TOKENS)) {
+    const stored = secrets.find(one => one.name === secret);
+    // The link of `links` asks for a year.
+    const left = stored && Math.round((Date.parse(stored.updatedAt) + 365 * DAY - now) / DAY);
+    line(stored, `secret ${secret}`, !stored ? `run \`links\`, and then \`token ${kind}\`` : left > 30 ? `lasts about ${left} days more` : `EXPIRES in about ${left} days: run \`links\``);
+  }
+  const password = secrets.some(one => one.name === 'AUTHOR_PASSWORD');
+  line(password, 'secret AUTHOR_PASSWORD', password ? 'stored' : 'run `password`, the last one');
+}
+
 const link = kind => {
   const { name, repository, permission } = TOKENS[kind];
   const today = new Date().toISOString().slice(0, 10);
@@ -96,6 +145,8 @@ const copy = text => execFileSync('pbcopy', { input: text });
 const paste = () => execFileSync('pbpaste').toString().trim();
 
 const commands = {
+  status: () => status(tools),
+  prepare: () => prepare(tools),
   // Always at random: anyone can download the sealed page and try the passwords that people choose.
   async password(own) {
     if (own) throw new Error('The password is always made at random. Run `password` alone.');
@@ -127,7 +178,7 @@ const commands = {
 if (require.main === module) {
   const [name, option] = process.argv.slice(2);
   if (!Object.hasOwn(commands, name ?? '')) {
-    console.error('Usage: node author-access.js password | links | token drafts | token issues | deploy');
+    console.error('Usage: node author-access.js status | prepare | password | links | token drafts | token issues | deploy');
     process.exit(64);
   }
   Promise.resolve().then(() => commands[name](option)).catch(error => {
@@ -136,4 +187,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { changePassword, deploy, link, problems, randomPassword };
+module.exports = { changePassword, deploy, link, prepare, problems, randomPassword, status };

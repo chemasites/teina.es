@@ -8,7 +8,7 @@ description: Use to change the password of the author's page /admin/, to renew i
 | Why | Follow |
 | --- | --- |
 | They want another password, or forgot it | Password |
-| The tokens are about to expire (`README.md` has the date) | Tokens |
+| The tokens are about to expire (`node .github/scripts/author-access.js status` says when) | Tokens |
 | Someone else had the password, or a device that remembered it is lost | Someone else had it |
 
 Never write a password or a token in the chat, a command or a file, or ask the user to. `.github/scripts/author-access.js` reads them from the clipboard and prints none. It needs a Mac and `gh`.
@@ -25,7 +25,7 @@ There is no way to choose one: anyone can download the sealed page and try the p
 2. Copy the token and run `node .github/scripts/author-access.js token drafts`, or `token issues` for the other. The script refuses a token that cannot do its job or can do more. If it is right, the script stores it and empties the clipboard.
 3. With both stored, run `node .github/scripts/author-access.js deploy`.
 4. Delete the old ones at https://github.com/settings/personal-access-tokens. The new ones have the date in their name.
-5. Change the expiry date in `README.md`.
+5. Run `node .github/scripts/author-access.js status`: every line must say `ok`.
 
 The user creates the tokens. If they ask you to do it in their browser, take no screenshot and read nothing after the last click, because the page shows the token. Press only the copy button. A password or fingerprint prompt is for the user.
 

@@ -1,7 +1,7 @@
 const path = require('path');
 const { readConfig } = require('./site');
 const { deriveKey, sealPage } = require('./lock-page');
-const { changePassword, deploy, link, problems, randomPassword } = require('./author-access');
+const { changePassword, deploy, link, prepare, problems, randomPassword, status } = require('./author-access');
 
 // Whatever the names of this site are.
 const config = readConfig(path.join(__dirname, '../..'));
@@ -88,5 +88,58 @@ describe('a token', () => {
     expect([drafts.get('target_name'), drafts.get('contents'), drafts.get('issues'), drafts.get('expires_in')]).toEqual([DRAFTS.split('/')[0], 'write', null, '365']);
     const issues = new URL(link('issues')).searchParams;
     expect([issues.get('target_name'), issues.get('contents'), issues.get('issues')]).toEqual([SITE.split('/')[0], null, 'write']);
+  });
+});
+
+describe('what a site needs before the keys', () => {
+  function github({ repository, authors, secrets = [], branch = 'main' }) {
+    const said = [];
+    const made = [];
+    const [, name] = DRAFTS.split('/');
+    const known = visibility => ({ name, visibility, defaultBranchRef: { name: branch } });
+    let there = repository && known(repository);
+    const gh = args => {
+      const what = args.slice(0, 2).join(' ');
+      if (what === 'repo list') return JSON.stringify(there ? [there] : []);
+      if (what === 'variable list') return JSON.stringify(authors ? [{ name: 'FOLIO_AUTHORS', value: authors }] : []);
+      if (what === 'secret list') return JSON.stringify(secrets);
+      if (what === 'api user') return 'ana\n';
+      made.push(args);
+      if (what === 'repo create') there = known('PRIVATE');
+      return '';
+    };
+    return { gh, said, made, say: words => said.push(words) };
+  }
+
+  it('is made once, private and for the account in use', () => {
+    const fresh = github({});
+    prepare(fresh);
+    expect(fresh.made).toEqual([
+      expect.arrayContaining(['repo', 'create', DRAFTS, '--private']), ['variable', 'set', 'FOLIO_AUTHORS', '--repo', SITE, '--body', 'ana'],
+    ]);
+    const ready = github({ repository: 'PRIVATE', authors: 'eva,ana' });
+    prepare(ready);
+    expect(ready.made).toEqual([]);
+  });
+
+  it.each([
+    [{ repository: 'PUBLIC' }, 'is not private'], [{ repository: 'PRIVATE', branch: 'master' }, 'main branch'], [{ repository: 'PRIVATE', authors: 'eva' }, 'without ana'],
+  ])('stops with %j', (state, words) => {
+    const web = github(state);
+    expect(() => prepare(web)).toThrow(words);
+    expect(web.made).toEqual([]);
+  });
+
+  it('says what is missing and what is about to expire', () => {
+    const empty = github({});
+    status(empty);
+    expect(empty.said.filter(words => words.startsWith('MISSING'))).toHaveLength(5);
+    const old = github({ repository: 'PRIVATE', authors: 'ana', secrets: [
+      { name: 'AUTHOR_DRAFTS_TOKEN', updatedAt: '2030-01-01T00:00:00Z' }, { name: 'AUTHOR_ISSUES_TOKEN', updatedAt: '2030-12-01T00:00:00Z' }, { name: 'AUTHOR_PASSWORD', updatedAt: '2030-01-01T00:00:00Z' },
+    ] });
+    status(old, Date.parse('2030-12-12T00:00:00Z'));
+    expect(old.said.join('\n')).not.toContain('MISSING');
+    expect(old.said.join('\n')).toMatch(/DRAFTS_TOKEN: EXPIRES in about 20 days[\s\S]*ISSUES_TOKEN: lasts about 354 days/);
+    expect(old.made).toEqual([]);
   });
 });
