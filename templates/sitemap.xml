@@ -5,6 +5,8 @@
         xmlns:video="http://www.google.com/schemas/sitemap-video/1.1"
         xmlns:xhtml="http://www.w3.org/1999/xhtml">
     {%- for sitemap_entry in entries -%}
+    {#- the panel, its door and the address of each concert are not for search engines -#}
+    {%- if not (sitemap_entry.extra and sitemap_entry.extra.noindex) and not ("/conciertos/" in sitemap_entry.permalink and not sitemap_entry.permalink is ending_with(pat="/conciertos/")) -%}
     <url>
         <loc>{{ sitemap_entry.permalink | safe }}</loc>
         {#- omit lastmod rather than stamp now(): a build-time date on every page teaches Google the signal is noise -#}
@@ -761,5 +763,6 @@
         </video:video>
         {%- endif -%}
     </url>
+    {%- endif -%}
     {%- endfor -%}
 </urlset>

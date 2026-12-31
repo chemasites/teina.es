@@ -16,4 +16,4 @@ paths:
 - Emit `<lastmod>` only from real content dates: `updated` on pages, `extra.updated` on sections.
 - Never fall back to `now()`: a build date on every page teaches Google to ignore lastmod.
 - Date only (`YYYY-MM-DD`), no hand-written timezone.
-- `scripts/concert.py` stamps `extra.updated` on both `content/conciertos/_index*.md` on every save.
+- The concerts page has none: the band edits it from the panel, which leaves no date.

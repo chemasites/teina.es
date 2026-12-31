@@ -1,0 +1,6 @@
+name: pre-push-check
+description: Run the site checks before any `git push`.
+on: before-tool
+match: shell
+command: '"$CLAUDE_PROJECT_DIR/.agnostic-ai/scripts/pre-push-check.sh"'
+timeout: 300

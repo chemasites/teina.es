@@ -13,7 +13,8 @@ Bilingual site for Teína, an indie pop rock band from Calasparra, Murcia: https
 ## Layout
 
 - `content/` - pages and section front matter (`.md` ES, `.en.md` EN)
-- `data/concerts.toml` - every concert, the single source for the list and its JSON-LD
+- `content/conciertos/YYYY-MM-DD-*.md` - one file per concert, the single source for the list and its JSON-LD. The band writes them from `/admin/`
+- `folio.json` - the fields of a concert. `folio.lock.json` lists the files that come from `chemasites/zola-folio`: never edit those here, fix them there and run its `update`
 - `data/faq.toml` - FAQ, rendered visibly and as JSON-LD
 - `templates/` - `base.html` layout, one template per page, `partials/` for navbar and footer
 - `templates/sitemap.xml` - hand-maintained sitemap with ES/EN image and video entries

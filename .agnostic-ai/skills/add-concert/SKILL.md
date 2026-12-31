@@ -1,6 +1,6 @@
 ---
 name: add-concert
-description: "Add, change, or remove a Teína concert in data/concerts.toml. Use when given a date, venue, city, time, or ticket link."
+description: "Add, change, or remove a Teína concert in content/conciertos/. Use when given a date, venue, city, time, or ticket link."
 user-invocable: true
 argument-hint: "<date> <venue> <city> [time] [ticket-url]"
 x-claude:
@@ -13,7 +13,7 @@ Update the concert list.
 Request: $ARGUMENTS
 ::end
 
-`data/concerts.toml` is the only source. `templates/conciertos.html` renders the visible list and the `MusicEvent` JSON-LD from it, sorts by date, and hides past events from JSON-LD. Never edit that template's list or JSON-LD by hand.
+Each concert is one file in `content/conciertos/`, and the band also writes them from `/admin/`: pull before you start. `templates/conciertos.html` renders the visible list and the `MusicEvent` JSON-LD from them, sorts by date, and hides past events from JSON-LD. Never edit that template's list or JSON-LD by hand.
 
 ## Steps
 
@@ -27,7 +27,7 @@ Request: $ARGUMENTS
 
 ## Notes
 
-- The script derives `display`, `schema_*`, and the `+01:00`/`+02:00` Spain offset, keeps entries sorted, and stamps `extra.updated` on both concerts sections.
+- The template derives the visible label, the JSON-LD and the `+01:00`/`+02:00` Spain offset. Never rename the file of a concert: the panel finds it by name.
 - A private event needs only `--date`, `--city`, `--private`; it shows a Privado/Private badge and no JSON-LD.
 - Google drops a ticket `Offer` without a price, so pass `--price` with `--ticket` when the price is known ("0" if free).
 - Do not ask for a missing time or ticket link; add what you have and say what is missing.

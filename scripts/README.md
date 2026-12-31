@@ -4,11 +4,10 @@ Maintenance scripts for the Teína website.
 
 ## `concert.py`
 
-Edits `data/concerts.toml`, the single source of truth for concerts.
-`templates/conciertos.html` loops over it to render both the visible event list
-and the JSON-LD `MusicEvent` schema; `base.html` JS splits past events into a
-collapsible section client-side. No AI. Entries are kept in chronological order
-and canonical field order automatically. Run `zola build` after any change.
+Edits the files in `content/conciertos/`, one per concert, the same that the
+band writes from `/admin/`. `templates/conciertos.html` loops over them to
+render both the visible event list and the JSON-LD `MusicEvent` schema;
+`base.html` JS splits past events into a collapsible section client-side. No AI. Run `zola build` after any change.
 
 ### List all concerts
 

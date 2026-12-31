@@ -2,8 +2,5 @@
 title = "Upcoming Concerts"
 template = "conciertos.html"
 description = "Upcoming Teína concerts across the Region of Murcia and beyond. Dates, venues and tickets for the indie pop rock band from Calasparra."
-sort_by = "weight"
-
-[extra]
-updated = "2026-10-01"
+sort_by = "date"
 +++

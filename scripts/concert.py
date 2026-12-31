@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Manage Teína concerts in data/concerts.toml without AI.
+"""Manage Teína concerts in content/conciertos/ without AI.
 
 Usage:
   concert.py add --date YYYY-MM-DD --city CITY [--venue VENUE] [--time HH:MM]
@@ -10,213 +10,127 @@ Usage:
              [--price EUR] [--private | --public]
   concert.py list
 
-data/concerts.toml is the single source of truth: templates/conciertos.html
-loops over it to render both the visible list and the JSON-LD MusicEvent array,
-and base.html JS splits past events client-side. This script just edits the TOML;
-run `zola build` afterwards to verify.
+Each concert is one file, the same that the band's panel (/admin/) writes.
+folio.json names its fields. Run `zola build` afterwards to verify.
 """
 
 import argparse
+import json
 import re
 import sys
 import tomllib
-from datetime import date as date_cls, timedelta
+import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TOML = ROOT / "data" / "concerts.toml"
-CONCIERTOS_PAGES = [ROOT / "content" / "conciertos" / "_index.md",
-                    ROOT / "content" / "conciertos" / "_index.en.md"]
-
-HEADER = """# Concerts data — single source for visible list + JSON-LD structured data.
-# date: "YYYY-MM-DD" (used for sorting, past/future split, data-date attr)
-# display: visible venue label (language-neutral, e.g. "City - Venue")
-# time: visible time like "22.00h", or "--:--" if unknown. Omit for private.
-# private: true hides time, shows "Privado/Private" badge, skips JSON-LD.
-# ticket_url: optional; renders a Tickets button + JSON-LD offer.
-# schema_region: optional addressRegion, e.g. "Región de Murcia". Omitted when
-#   unknown rather than guessed — a wrong region is worse than none.
-# schema_price: ticket price in EUR ("0" if free). The JSON-LD Offer is only
-#   emitted when this is set, because Google discards an Offer without a price.
-# schema_*: only for public events (JSON-LD MusicEvent). schema_start is full
-#   ISO 8601 with timezone, or date-only "YYYY-MM-DD" if time unknown.
-#
-# Managed by scripts/concert.py — keep fields in the canonical order below.
-"""
-
-FIELD_ORDER = ["date", "display", "time", "private", "ticket_url",
-               "schema_name", "schema_loc", "schema_city", "schema_region",
-               "schema_price", "schema_start"]
+FOLDER = ROOT / "content" / "conciertos"
+FIELD_ORDER = ["source_issue", "city", "access", "venue", "time", "region",
+               "url", "price"]
 
 
 def load():
-    data = tomllib.loads(TOML.read_text(encoding="utf-8"))
-    return data.get("concert", [])
+    """Every concert in order of date, with its file under `path`."""
+    concerts = []
+    for path in sorted(FOLDER.glob("[0-9]*.md")):
+        front = tomllib.loads(path.read_text(encoding="utf-8").split("+++")[1])
+        concerts.append({**front["extra"], "path": path,
+                         "date": front["date"].isoformat(),
+                         "draft": front.get("draft", False)})
+    return sorted(concerts, key=lambda c: (c["date"], c["path"].name))
 
 
-def save(concerts):
-    concerts.sort(key=lambda c: c["date"])
-    body = "\n\n".join(emit(c) for c in concerts)
-    TOML.write_text(HEADER + "\n" + body + "\n", encoding="utf-8")
-    stamp_updated()
+def slugify(text):
+    plain = "".join(ch for ch in unicodedata.normalize("NFD", text)
+                    if not unicodedata.combining(ch))
+    return re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-")
 
 
-def stamp_updated():
-    """Refresh conciertos `extra.updated` so <lastmod> tracks real edits, not build time."""
-    today = date_cls.today().isoformat()
-    for page in CONCIERTOS_PAGES:
-        text = page.read_text(encoding="utf-8")
-        if re.search(r'^updated = "', text, flags=re.MULTILINE):
-            text = re.sub(r'^updated = "[^"]*"$', f'updated = "{today}"',
-                          text, count=1, flags=re.MULTILINE)
-        elif re.search(r"^\[extra\]$", text, flags=re.MULTILINE):
-            text = re.sub(r"^\[extra\]$", f'[extra]\nupdated = "{today}"',
-                          text, count=1, flags=re.MULTILINE)
-        else:
-            # Zola sections reject a top-level `updated`, so it has to live under [extra]
-            text = re.sub(r"\n\+\+\+", f'\n\n[extra]\nupdated = "{today}"\n+++',
-                          text, count=1)
-        page.write_text(text, encoding="utf-8")
+def toml_value(value):
+    # JSON escapes are valid in TOML
+    return str(value) if isinstance(value, int) else json.dumps(value, ensure_ascii=False)
 
 
-def emit(c):
-    lines = ["[[concert]]"]
-    for k in FIELD_ORDER:
-        if k not in c:
-            continue
-        v = c[k]
-        if isinstance(v, bool):
-            lines.append(f"{k} = {'true' if v else 'false'}")
-        else:
-            esc = str(v).replace("\\", "\\\\").replace('"', '\\"')
-            lines.append(f'{k} = "{esc}"')
-    return "\n".join(lines)
+def make_title(c):
+    return ", ".join(x for x in (c["city"], c.get("venue")) if x)
 
 
-def last_sunday(year, month):
-    d = date_cls(year, month, 31)
-    return d - timedelta(days=(d.weekday() + 1) % 7)
+def save(c):
+    title = toml_value(make_title(c))
+    lines = ["+++", f"title = {title}", f"description = {title}",
+             f"date = {c['date']}"]
+    if c.get("draft"):
+        lines.append("draft = true")
+    lines += ["", "[extra]"]
+    lines += [f"{k} = {toml_value(c[k])}" for k in FIELD_ORDER if c.get(k)]
+    c["path"].write_text("\n".join(lines) + "\n+++\n", encoding="utf-8")
 
 
-def make_start(date, time):
-    if not time:
-        return date
-    y, m, d = (int(x) for x in date.split("-"))
-    # Spain switches on the last Sunday of March and October, so a month-only
-    # rule mislabels the tail of October (e.g. the 30th is already CET).
-    summer = last_sunday(y, 3) <= date_cls(y, m, d) < last_sunday(y, 10)
-    offset = "+02:00" if summer else "+01:00"
-    return f"{date}T{time}:00{offset}"
-
-
-def fmt_time(time):
-    return time.replace(":", ".") + "h" if time else "--:--"
-
-
-def build(date, city, venue, time, ticket, private, region=None, price=None):
-    same = bool(venue) and venue.lower() == city.lower()
-    display = city + (f" - {venue}" if venue and not same else "")
-    c = {"date": date, "display": display, "private": bool(private)}
-    if private:
-        return c
-    c["time"] = fmt_time(time)
-    if ticket:
-        c["ticket_url"] = ticket
-    c["schema_name"] = venue if venue and not same else city
-    c["schema_loc"] = venue or city
-    c["schema_city"] = city
-    if region:
-        c["schema_region"] = region
-    # Google drops an Offer without a price, so a ticket link only reaches search results with one
-    if price is not None:
-        c["schema_price"] = str(price)
-    c["schema_start"] = make_start(date, time)
-    return c
-
-
-def current_city(c):
-    return c.get("schema_city") or c["display"].split(" - ", 1)[0]
-
-
-def current_venue(c):
-    loc = c.get("schema_loc", "")
-    if loc and loc.lower() != current_city(c).lower():
-        return loc
-    return c["display"].split(" - ", 1)[1] if " - " in c["display"] else ""
-
-
-def current_time(c):
-    t = c.get("time", "")
-    if not t or t == "--:--":
-        return None
-    return t[:-1].replace(".", ":")  # "22.00h" -> "22:00"
+def is_private(c):
+    return c["access"] == "Privado"
 
 
 def cmd_add(args):
     validate_date(args.date)
     if args.time:
         validate_time(args.time)
-    concerts = load()
-    if any(c["date"] == args.date for c in concerts):
+    if any(c["date"] == args.date for c in load()):
         sys.exit(f"error: concert on {args.date} already exists; remove first")
-    concerts.append(build(args.date, args.city, args.venue, args.time,
-                          args.ticket, args.private, args.region, args.price))
-    save(concerts)
-    label = f"{args.venue} - {args.city}" if args.venue else args.city
-    print(f"added: {args.date} {label}")
+    c = {"date": args.date, "city": args.city, "venue": args.venue,
+         "access": "Privado" if args.private else "Público",
+         "time": args.time, "url": args.ticket, "region": args.region,
+         "price": args.price}
+    c["path"] = FOLDER / f"{args.date}-{slugify(make_title(c))}.md"
+    save(c)
+    print(f"added: {args.date} {make_title(c)}")
 
 
 def cmd_remove(args):
     if (args.date is None) == (args.id is None):
         sys.exit("error: pass exactly one of --date or --id")
     concerts = load()
-    date = resolve_id(concerts, args.id) if args.id is not None else args.date
-    if args.date is not None:
-        validate_date(date)
-    kept = [c for c in concerts if c["date"] != date]
-    if len(kept) == len(concerts):
-        sys.exit(f"error: no concert found on {date}")
-    save(kept)
-    print(f"removed: {date}")
+    if args.id is not None:
+        found = [resolve_id(concerts, args.id)]
+    else:
+        validate_date(args.date)
+        found = [c for c in concerts if c["date"] == args.date]
+    if not found:
+        sys.exit(f"error: no concert found on {args.date}")
+    if len(found) > 1:
+        sys.exit(f"error: {len(found)} concerts on {args.date}; use --id")
+    found[0]["path"].unlink()
+    print(f"removed: {found[0]['date']} {make_title(found[0])}")
 
 
 def cmd_update(args):
-    concerts = load()
-    date = resolve_id(concerts, args.id)
-    c = next(c for c in concerts if c["date"] == date)
-    city = args.city if args.city is not None else current_city(c)
-    venue = args.venue if args.venue is not None else current_venue(c)
-    time = current_time(c)
+    c = resolve_id(load(), args.id)
     if args.time is not None:
         validate_time(args.time)
-        time = args.time
+    for field, value in {"city": args.city, "venue": args.venue,
+                         "time": args.time, "url": args.ticket,
+                         "region": args.region, "price": args.price}.items():
+        if value is not None:
+            c[field] = value
     if args.clear_time:
-        time = None
-    ticket = c.get("ticket_url")
-    if args.ticket is not None:
-        ticket = args.ticket
+        c["time"] = None
     if args.clear_ticket:
-        ticket = None
-    private = c["private"]
+        c["url"] = None
     if args.private:
-        private = True
+        c["access"] = "Privado"
     if args.public:
-        private = False
-    region = args.region if args.region is not None else c.get("schema_region")
-    price = args.price if args.price is not None else c.get("schema_price")
-    rebuilt = build(date, city, venue, time, ticket, private, region, price)
-    concerts = [x for x in concerts if x["date"] != date] + [rebuilt]
-    save(concerts)
-    print(f"updated id={args.id} date={date}")
+        c["access"] = "Público"
+    # The file keeps its name: the panel finds the concert by it.
+    save(c)
+    print(f"updated id={args.id} date={c['date']}")
 
 
 def cmd_list(_args):
-    concerts = sorted(load(), key=lambda c: c["date"])
     rows = []
-    for idx, c in enumerate(concerts, start=1):
-        status = "PRIVATE" if c["private"] else c.get("time", "")
-        rows.append((str(idx), c["date"], c["display"], status,
-                     c.get("ticket_url", "")))
+    for idx, c in enumerate(load(), start=1):
+        status = "PRIVATE" if is_private(c) else c.get("time", "--:--")
+        if c["draft"]:
+            status = "WITHDRAWN"
+        rows.append((str(idx), c["date"], make_title(c), status,
+                     c.get("url", "")))
     headers = ("ID", "DATE", "VENUE", "TIME/STATUS", "TICKET")
     widths = [max(len(h), max((len(r[i]) for r in rows), default=0))
               for i, h in enumerate(headers)]
@@ -228,10 +142,9 @@ def cmd_list(_args):
 
 
 def resolve_id(concerts, idx):
-    ordered = sorted(c["date"] for c in concerts)
-    if idx < 1 or idx > len(ordered):
-        sys.exit(f"error: invalid id {idx}; valid 1..{len(ordered)}")
-    return ordered[idx - 1]
+    if idx < 1 or idx > len(concerts):
+        sys.exit(f"error: invalid id {idx}; valid 1..{len(concerts)}")
+    return concerts[idx - 1]
 
 
 def validate_date(s):
@@ -240,13 +153,13 @@ def validate_date(s):
 
 
 def validate_time(s):
-    if not re.fullmatch(r"\d{2}:\d{2}", s):
+    if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", s):
         sys.exit(f"error: time must be HH:MM, got {s!r}")
 
 
 def main():
     p = argparse.ArgumentParser(
-        description="Manage Teína conciertos in data/concerts.toml")
+        description="Manage Teína concerts in content/conciertos/")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     a = sub.add_parser("add", help="add a concert")

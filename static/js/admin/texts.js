@@ -1,0 +1,80 @@
+// A text of the author: what it holds, and how it travels to and from the site.
+import { parse, photosIn } from './markdown.js';
+
+export const kindOf = (kinds, file) => Object.keys(kinds).find(kind => file.startsWith(`${kinds[kind].section}/`));
+
+// Some kinds have no title of their own: a concert is called by its city and its place. content-creator.js does the same.
+export const titleOf = (kind, fields) => (kind?.title_from ? kind.title_from.map(id => fields[id]?.trim()).filter(Boolean).join(', ') : fields.title ?? '');
+
+// The cover first: his own choice, or the first photo of the text.
+export const photosOf = ({ fields }) => [fields.image, ...photosIn(parse(fields.content ?? ''))].filter(Boolean);
+
+// A post names a photo of the site without the first slash.
+export const fromRoot = path => path.replace(/^images\//, '/images/');
+
+const basic = value => {
+    if (value.startsWith('"')) return JSON.parse(value);
+    return value.startsWith("'") ? value.slice(1, -1) : value;
+};
+
+function frontMatter(source) {
+    const values = {};
+    for (const [, key, value] of source.matchAll(/^(\w+)[ \t]*=[ \t]*(\S.*?)[ \t]*$/gm)) values[key] ??= value;
+    return values;
+}
+
+// The fields a form asks for, read from the file of a published post.
+export function readPost(fields, markdown) {
+    const [, front, body] = /^\+\+\+\n([\s\S]*?)\n\+\+\+\n?([\s\S]*)$/.exec(markdown.replace(/\r\n/g, '\n'));
+    const values = frontMatter(front);
+    const text = {};
+    for (const { id, options } of fields) {
+        const value = values[id];
+        text[id] = id === 'content' ? body.trim() : value === undefined ? '' : basic(value);
+        if (options) text[id] = options.find(option => option.toLowerCase() === text[id].toLowerCase()) ?? '';
+    }
+    return text;
+}
+
+// The first line tells the publisher which post this is, of which kind, and when: the moment makes every sending a change,
+// so sending the same text again also works. Each field follows under its id, with the content last.
+const header = ({ file, kind }, moment) => `<!-- archivo: ${file || 'nuevo'} tipo: ${kind} enviado: ${moment} -->`;
+
+export function issueBody(fields, text, moment) {
+    const value = ({ id }) => {
+        const words = String(text.fields[id] ?? '').trim();
+        return id === 'content' ? words : words.replace(/\s+/g, ' ');
+    };
+    return [header(text, moment), ...fields.filter(field => value(field)).map(field => `### ${field.id}\n\n${value(field)}`)].join('\n\n');
+}
+
+export const withdrawalBody = (text, moment) => `${header(text, moment)}\n\nRetirado de la web.`;
+
+export const missing = (form, fields) => form.filter(({ id, required }) => required && !String(fields[id] ?? '').trim());
+
+// After this long without an answer he can publish again: the answer may be lost.
+const SLOW = 15 * 60 * 1000;
+
+// Where a text is in its life: what he sent last ({ action, at, changed }), what the site answered (see `answer`) and what he
+// has typed since. `onSite`: readers can see it, maybe as it was before.
+export function stateOf({ sent, result, changed }, onSite) {
+    if (sent && !result) {
+        if (Date.now() - Date.parse(sent.at) > SLOW) return 'slow';
+        return sent.action === 'withdraw' ? 'withdrawing' : 'publishing';
+    }
+    if (result && result.state !== 'publicado') return { error: 'rejected', fallo: 'failed', retirado: 'withdrawn' }[result.state];
+    if (result && changed === sent.changed) return 'published';
+    return onSite ? 'edited' : 'draft';
+}
+
+// What the publishing workflow has answered since the text was sent. Anyone can comment on a public issue, so only its
+// own comments count, and only a link to this site.
+export function answer(comments, origin) {
+    const own = comments.filter(({ user }) => user?.login === 'github-actions[bot]');
+    const states = own.flatMap(({ body }) => {
+        const state = /<!-- estado: (\w+) -->/.exec(body)?.[1];
+        if (!state) return [];
+        return [{ state, link: state === 'publicado' ? body.match(/https?:\/\/[^\s)]+/g)?.find(url => url.startsWith(`${origin}/`)) : undefined, words: body.split('\n')[0].replace(/^No se ha publicado: /, '') }];
+    });
+    return states.at(-1) ?? null;
+}

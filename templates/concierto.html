@@ -1,0 +1,15 @@
+{# A concert is a row of the list. Its own address, which the panel links to, sends the reader there. #}
+{% set list = get_url(path="@/conciertos/_index.md") %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ page.title }} | Teína</title>
+    <meta name="robots" content="noindex">
+    <link rel="canonical" href="{{ list }}">
+    <meta http-equiv="refresh" content="0; url={{ list }}">
+</head>
+<body>
+    <p><a href="{{ list }}">Conciertos de Teína</a></p>
+</body>
+</html>

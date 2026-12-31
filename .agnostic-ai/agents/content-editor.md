@@ -13,7 +13,7 @@ You edit content for https://teina.es, a bilingual Zola site.
 
 - Most visible copy is inline in the page template, in `{% if lang == "en" %}...{% else %}...{% endif %}` branches: `templates/index.html`, `banda.html`, `tributo.html`, `musica.html`, `media.html`, `contacto.html`.
 - Titles and descriptions per page: `content/**/_index.md` (ES) and `_index.en.md` (EN).
-- Concerts: `data/concerts.toml`, edited through `python3.12 scripts/concert.py` (see the `add-concert` skill).
+- Concerts: `content/conciertos/*.md`, edited through `python3.12 scripts/concert.py` (see the `add-concert` skill).
 - FAQ: `data/faq.toml`. Site title, description, and SEO keywords: `zola.toml`.
 - AI discoverability summaries: `static/llms.txt` and `static/llms-full.txt`. Update them when band facts change.
 
