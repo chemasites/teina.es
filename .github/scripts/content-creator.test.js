@@ -1,7 +1,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { FormError, createContent, isWithdrawal, saveContent, withdrawContent } = require('./content-creator');
+const { FormError, contentPath, createContent, isWithdrawal, saveContent, withdrawContent } = require('./content-creator');
 
 // The content goes last, as the panel sends it.
 const send = (kind, { content = '', ...fields }, file = 'nuevo') => [`<!-- archivo: ${file} tipo: ${kind} enviado: 2030-01-01 -->`, ...Object.entries({ ...fields, content }).map(([id, value]) => `### ${id}\n\n${value}`)].join('\n\n');
@@ -133,4 +133,31 @@ it('corrects a concert without losing the title that somebody wrote by hand', ()
   expect(correct('Fin de gira', 'La última.')).toMatch(/title = "Fin de gira"\ndescription = "La última\."[\s\S]*venue = "Sala Dos"/);
   expect(correct('Murcia, Sala Uno', 'Murcia, Sala Uno')).toContain('title = "Murcia, Sala Dos"\ndescription = "Murcia, Sala Dos"');
   fs.rmSync(root, { recursive: true });
+});
+
+describe('two concerts in the same place', () => {
+  let root;
+  let before;
+  beforeEach(() => {
+    before = process.env.FOLIO_ROOT;
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'twice-'));
+    fs.mkdirSync(path.join(root, 'content/conciertos'), { recursive: true });
+    process.env.FOLIO_ROOT = root;
+  });
+  afterEach(() => {
+    process.env.FOLIO_ROOT = before;
+    fs.rmSync(root, { recursive: true });
+  });
+  const save = date => saveContent(createContent(send('concierto', { date, city: 'Murcia', access: 'Privado' }), { issueNumber: Number(date.slice(-2)) }), fs, path.join(root, 'content')).filename;
+
+  it('have two addresses when the site keeps the dates', () => {
+    fs.writeFileSync(path.join(root, 'zola.toml'), '[slugify]\npaths_keep_dates = true\n');
+    expect([save('2029-05-06'), save('2029-05-07')].map(name => contentPath(name))).toEqual(['conciertos/2029-05-06-murcia/', 'conciertos/2029-05-07-murcia/']);
+  });
+
+  it('are refused in plain words when it does not, before they stop the build', () => {
+    fs.writeFileSync(path.join(root, 'config.toml'), '');
+    expect(contentPath(save('2029-05-06'))).toBe('conciertos/murcia/');
+    expect(() => save('2029-05-07')).toThrow('Ya hay otro texto que se llama "Murcia"');
+  });
 });

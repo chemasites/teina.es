@@ -30,9 +30,10 @@ describe('the folder a command pushes from', () => {
     'leaves %j alone', line => expect(pushTargets(line, here)).toEqual([]));
 });
 
-describe('the hook', () => {
-  const root = path.join(__dirname, '../..');
-  const hook = path.join(root, '.agnostic-ai/scripts/pre-push-check.sh');
+const root = path.join(__dirname, '../..');
+const hook = path.join(root, '.agnostic-ai/scripts/pre-push-check.sh');
+// An adopted site may leave the hook out.
+(fs.existsSync(hook) ? describe : describe.skip)('the hook', () => {
   let folder;
   beforeEach(() => {
     folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'hook-')));

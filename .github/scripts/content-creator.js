@@ -1,6 +1,7 @@
 // Turns what the author sends from the panel into the file of a post. folio.json says what each kind of text asks for.
 const path = require('path');
 const { TOP, loadFolio } = require('./folio');
+const { keepsDates } = require('./site');
 
 // A mistake the author can fix. The panel shows its message.
 class FormError extends Error {}
@@ -75,8 +76,12 @@ function keepUnknown(before, { content, optional = [], titleFrom = undefined }) 
   return writePost(`${writeEntries(now.top)}\n${kept('top')}`, writeEntries(now.extra) + kept('extra'), old.links, now.body || old.body);
 }
 
-// Address of a post. Zola drops the date that starts its file name.
-const contentPath = filename => `${path.basename(path.dirname(filename))}/${path.basename(filename, '.md').replace(/^\d{4}-\d{2}-\d{2}-/, '')}/`;
+// Address of a post.
+const withoutDate = name => name.replace(/^\d{4}-\d{2}-\d{2}-/, '');
+function contentPath(filename, keepDates = keepsDates(process.env.FOLIO_ROOT || path.join(__dirname, '../..'))) {
+  const name = path.basename(filename, '.md');
+  return `${path.basename(path.dirname(filename))}/${keepDates ? name : withoutDate(name)}/`;
+}
 
 // An edited issue rewrites the file it created. The filename stays, so the
 // public URL survives a new title or date.
@@ -94,6 +99,12 @@ function saveContent(result, fs = require('fs'), root = 'content') {
     throw new FormError('No encuentro en la web el texto que quieres corregir.');
   }
   const filename = path.join(root, result.file ?? path.relative('content', result.filename));
+  // Two posts with one address stop the whole build.
+  const folder = path.dirname(filename);
+  const others = fs.existsSync(folder) ? fs.readdirSync(folder).filter(name => name.endsWith('.md') && name !== path.basename(filename)) : [];
+  if (others.some(name => contentPath(path.join(folder, name)) === contentPath(filename))) {
+    throw new FormError(`Ya hay otro texto que se llama "${result.title}". Cámbialo un poco para distinguirlos.`);
+  }
   try {
     fs.writeFileSync(filename, result.content, { flag: 'wx' });
   } catch (error) {

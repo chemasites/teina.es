@@ -6,7 +6,7 @@ description: Use to add, change or remove a kind of text that the client publish
 1. Edit `folio.json`. A field has `id`, `label`, `type` (`text`, `date`, `choice`, `url`, `image`, `content`, `time`, `number`), and `required` or `options` if needed. Write `title`, `description` and `date` in every kind; the first two are required. `content` goes last. There is one `image`. More dates are allowed; make `date` required when it is the day of an event and not of the text.
    - Without `content` the kind is a card: its row in the list leads to its `url`, or nowhere, and search engines are told to skip its page.
    - `category` (a choice), `location` and `year` have their own place on the panel's sheet. The rest go in a list below.
-   - `title_from`, in the kind and not in a field, names the fields that make the title when the author should not write one: `["city", "venue"]`. Then leave out `title` and `description`. The first one is required.
+   - `title_from`, in the kind and not in a field, names the fields that make the title when the author should not write one: `["city", "venue"]`. Then leave out `title` and `description`. The first one is required. Two posts may then share a title, so set `paths_keep_dates = true` under `[slugify]` in the settings of Zola; it moves the posts that exist, so give those an alias.
    - `note` is a line under the field, to warn or explain.
    - `called` is how the panel names the field in a sentence ("la categoría").
 2. Create `content/<section>/_index.md` with title, description and `sort_by = "date"`. Add the section to `menu` in `config.toml`, and to `show` in `content/_index.md` if it goes on the home page.
