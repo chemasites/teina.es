@@ -254,7 +254,7 @@ The layout is one centred column, max width 88rem, with a fluid side gutter of c
 
 The home first viewport is a two-column grid (5fr text, 7fr photo, gap clamp(1.5rem, 4vw, 4rem), vertically centred), followed by a "Próximos conciertos" block under a 3px rule: a heading with a link to all dates, then up to six rows of public concerts, divided by 3px rules, with the day, month, place and time. A concert with tickets is a link to its ticket page, marked "Entradas a la venta", and fills with ink on hover; the others are plain text. Without public dates, one sentence says so and links to the calendar.
 
-- **Left column, left-aligned:** the h1 holds the logo image (clamp(8rem, 13vw, 11.5rem) wide). Below it are the description lede (max 34rem), which opens with "Banda murciana" ("from Murcia, Spain" in English), the shared-stage sentence in soft ink (max 34rem), and the box office: the Contrata a Teína ticket followed by the phone number.
+- **Left column, left-aligned:** the h1 holds the logo image (clamp(8rem, 13vw, 11.5rem) wide). Below it are the description lede (max 34rem), which opens with "Banda murciana" ("from Murcia, Spain" in English), the shared-stage sentence in soft ink (max 34rem), and the box office: the Contrata a Teína ticket followed by the phone number and a credit link, "Ver vídeo promocional", to the player further down (`#promo`). The lede says what a booker asks first: six musicians and up to 2 hours live.
 - **Right column:** the band photo with no frame, height min(68vh, 44rem) (at least 20rem), `object-fit: cover` at focal point 50% 30%.
 
 Inner pages open with a page head: the page name at headline size, then a lede.
@@ -268,6 +268,7 @@ Responsive behaviour, by observed breakpoint:
 - 860px: the home hero stacks with the photo first at 4:3 and the logo, text and box office centred below it (logo 6rem), so the promo link shows above the dock at 390 by 844. Splits and the booking band collapse to one column; services go to 2 columns (1 at 560px).
 - 800px: the home live split and the members grid collapse (members to 2 columns).
 - 700px: concert rows reflow to date plus details; the header ticket hides and a fixed two-button dock (call and book) appears at the bottom of the screen.
+- 961px to 1100px: the brand name hides, so the longest menu fits in one line. The gap between its links goes from 0.8rem to 1.6rem with the width.
 - 420px: the brand name hides beside the butterfly mark.
 
 ### Named Rules
