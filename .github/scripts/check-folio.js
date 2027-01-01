@@ -11,7 +11,7 @@ function check(root) {
   if (configFile(root) && needsDrafts(loadFolio(root).kinds) && !/^drafts_repository = "/m.test(readConfig(root))) wrong.push('A kind has photos or a text, so the site needs drafts_repository, a private repository: author-access.js prepare');
   const templates = path.join(root, 'templates');
   const showing = isAdopted(root)
-    ? fs.readdirSync(templates, { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.html') && !/^(admin|clave|components\/.*)\.html$/.test(name))
+    ? fs.readdirSync(templates, { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.html') && !/^(admin|clave|components\/(compact|gallery|images|media|youtube))\.html$/.test(name))
     : ['page.html', 'components/cards.html'];
   const shown = showing.map(name => path.join(templates, name)).filter(fs.existsSync).map(name => fs.readFileSync(name, 'utf8')).join('\n');
   for (const [kind, { section, fields }] of Object.entries(loadFolio(root).kinds)) {
