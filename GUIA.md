@@ -1,6 +1,6 @@
 # Guía para publicar conciertos
 
-Todo se hace desde una página: **https://teina.es/admin/**. Guárdala en favoritos o en la pantalla de inicio del móvil. Se abre con una contraseña que el navegador recuerda.
+Todo se hace desde una página: **https://teina.es/admin/**. Guárdala en favoritos o en la pantalla de inicio del móvil. Se abre con una contraseña que el navegador recuerda. Si pasas más de una semana sin entrar, puede que te la vuelva a pedir.
 
 ## Añadir un concierto
 
@@ -14,7 +14,7 @@ El precio va en euros y solo con el número. Escribe 0 si es gratis. Google ense
 
 ## Borradores
 
-- Lo que escribes se queda en ese dispositivo, aunque cierres la página.
+- Lo que escribes se queda unos días en ese dispositivo, aunque cierres la página.
 - Para seguir en otro dispositivo, o para que lo vea el resto del grupo, toca **Guardar borrador**. Necesita la fecha y la ciudad. Tarda cerca de un minuto y aparece en **Borradores**.
 - Un borrador no sale en la web, pero no es secreto: se guarda en un sitio público.
 - Si dos personas cambian el mismo borrador a la vez, aparecen las dos versiones. Quédate con una y borra la otra.
