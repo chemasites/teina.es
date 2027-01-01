@@ -43,6 +43,8 @@
 {% set concerts = list.pages | sort(attribute="date") %}
 {% set today_num = now() | date(format="%Y%m%d") | int %}
 {% set upcoming = [c for c in concerts if c.extra.access == "Público" and c.date | date(format="%Y%m%d") | int >= today_num] %}
+{% set newest_first = [c for c in concerts if c.extra.access == "Público"] | reverse %}
+{% set up_to_last_three = upcoming | length + 3 %}
 {% set months_es = ["", "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"] %}
 {% set months_en = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] %}
 {% set days_es = ["", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"] %}
@@ -82,30 +84,35 @@
         </div>
     </div>
     <div class="wrap">
-        <section class="next-dates" aria-labelledby="next-dates-title" data-upcoming="6">
+        {#- The last ones played stand in when no public date is ahead, also once the last one passes after the build -#}
+        {%- for kind in ["next", "last"] %}
+        {%- set rows = upcoming[:12] if kind == "next" else newest_first[:up_to_last_three] %}
+        {%- set off = upcoming | length == 0 if kind == "next" else upcoming | length > 0 %}
+        <section class="next-dates" aria-labelledby="{{ kind }}-dates-title" {% if kind == "next" %}data-upcoming="6"{% else %}data-played="3"{% endif %}{% if off %} hidden{% endif %}>
             <div class="next-dates-head">
-                <h2 class="next-dates-title" id="next-dates-title">{% if lang == "en" %}Next concerts{% else %}Próximos conciertos{% endif %}</h2>
+                <h2 class="next-dates-title" id="{{ kind }}-dates-title">{% if kind == "next" %}{% if lang == "en" %}Next concerts{% else %}Próximos conciertos{% endif %}{% else %}{% if lang == "en" %}Latest concerts{% else %}Últimos conciertos{% endif %}{% endif %}</h2>
                 <a class="credit-link" href="{{ lang_prefix }}/conciertos/">{% if lang == "en" %}All dates{% else %}Todas las fechas{% endif %}<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M5 12h13M13 6l6 6-6 6"/></svg></a>
             </div>
             <ol class="date-rows">
-                {#- The spare ones take the place of those that pass after the build -#}
-                {%- for c in upcoming[:12] %}
+                {#- The hidden ones take their place in the list as dates pass after the build -#}
+                {%- for c in rows %}
                 {%- set day = c.date | date(format="%Y-%m-%d") %}
                 {%- set parts = day | split(pat="-") %}
                 {%- set m = parts[1] | int %}
                 {%- set wd = c.date | date(format="%u") | int %}
-                <li data-date="{{ day }}"{% if loop.index > 6 %} hidden{% endif %}>
-                    {% if c.extra.url %}<a class="date-row" href="{{ c.extra.url }}" target="_blank" rel="noopener noreferrer">{% else %}<div class="date-row">{% endif %}
+                {%- set url = c.extra.url if kind == "next" else "" %}
+                <li data-date="{{ day }}"{% if kind == "next" and loop.index > 6 or kind == "last" and loop.index <= upcoming | length %} hidden{% endif %}>
+                    {% if url %}<a class="date-row" href="{{ url }}" target="_blank" rel="noopener noreferrer">{% else %}<div class="date-row">{% endif %}
                         <span class="date-row-day">{{ parts[2] | int }}</span>
                         <span class="date-row-when">{% if lang == "en" %}{{ months_en[m] }} {{ parts[0] }} <span class="date-row-weekday">{{ days_en[wd] }}</span>{% else %}{{ months_es[m] }} {{ parts[0] }} <span class="date-row-weekday">{{ days_es[wd] }}</span>{% endif %}</span>
-                        <span class="date-row-where">{{ c.extra.city }}{% if c.extra.venue %} - {{ c.extra.venue }}{% endif %} <span class="date-row-time">{% if c.extra.time %}{{ c.extra.time | replace(from=":", to=".") }}h{% else %}--:--{% endif %}</span></span>
-                        <span class="date-row-meta">{% if c.extra.url %}{% if lang == "en" %}Tickets on sale{% else %}Entradas a la venta{% endif %}{% endif %}</span>
-                    {% if c.extra.url %}</a>{% else %}</div>{% endif %}
+                        <span class="date-row-where">{{ c.extra.city }}{% if c.extra.venue %} - {{ c.extra.venue }}{% endif %}{% if kind == "next" %} <span class="date-row-time">{% if c.extra.time %}{{ c.extra.time | replace(from=":", to=".") }}h{% else %}--:--{% endif %}</span>{% endif %}</span>
+                        <span class="date-row-meta">{% if url %}{% if lang == "en" %}Tickets on sale{% else %}Entradas a la venta{% endif %}{% endif %}</span>
+                    {% if url %}</a>{% else %}</div>{% endif %}
                 </li>
                 {%- endfor %}
             </ol>
-            <p class="next-dates-empty" data-empty{% if upcoming | length > 0 %} hidden{% endif %}>{% if lang == "en" %}No public dates announced.{% else %}No hay fechas públicas anunciadas.{% endif %} <a class="credit-link" href="{{ lang_prefix }}/conciertos/">{% if lang == "en" %}See the calendar{% else %}Ver el calendario{% endif %}</a></p>
         </section>
+        {%- endfor %}
     </div>
 </header>
 
