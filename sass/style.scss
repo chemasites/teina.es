@@ -430,9 +430,10 @@ ul.bill,
 
 .nav-links {
     display: flex;
-    gap: 1.6rem;
+    gap: clamp(0.8rem, 1.8vw, 1.6rem);
 
     a {
+        white-space: nowrap;
         font-weight: 700;
         font-variation-settings: "wdth" 112;
         font-size: 0.95rem;
@@ -565,7 +566,8 @@ ul.bill,
     }
 }
 
-@media (max-width: 420px) {
+// the butterfly alone leaves room for the longest menu
+@media (max-width: 420px), (min-width: 961px) and (max-width: 1100px) {
     .nav-brand-name {
         display: none;
     }
@@ -723,9 +725,16 @@ h2:hover .anchor-link,
     }
 }
 
+// tight, so a phone shows the promo link above the dock without scrolling
 @media (max-width: 860px) {
     .hero {
         grid-template-columns: 1fr;
+        gap: 1rem;
+        padding-block: 1rem;
+    }
+
+    .hero-body {
+        gap: 1rem;
     }
 
     .hero-photo {
@@ -741,7 +750,7 @@ h2:hover .anchor-link,
     }
 
     .hero-logo {
-        width: 7.5rem;
+        width: 6rem;
     }
 
     .hero-text .box-office {
@@ -777,6 +786,10 @@ h2:hover .anchor-link,
     border-top: var(--rule);
 }
 
+.next-dates-empty {
+    padding-top: 1rem;
+}
+
 .date-row {
     display: grid;
     grid-template-columns: 5.5rem 9rem minmax(0, 1fr) auto;
@@ -785,6 +798,9 @@ h2:hover .anchor-link,
     padding: 1rem 0.5rem;
     border-bottom: var(--rule);
     text-decoration: none;
+}
+
+a.date-row {
     transition: background-color 0.2s, color 0.2s;
 
     &:hover {
@@ -836,10 +852,6 @@ h2:hover .anchor-link,
     padding: 0.35em 0.7em;
     border: 2px solid currentColor;
     white-space: nowrap;
-}
-
-.date-row--private .date-row-meta {
-    border-style: dashed;
 }
 
 @media (max-width: 700px) {
