@@ -279,11 +279,11 @@
             const keep = Number(strip.dataset.upcoming) || 4;
             const items = [...strip.querySelectorAll('[data-date]')];
             const fresh = items.filter(el => {
-                const d = new Date(el.dataset.date);
-                d.setHours(0, 0, 0, 0);
-                return d >= today;
+                // with an hour, the date is read in the visitor's own time zone
+                return new Date(`${el.dataset.date}T00:00`) >= today;
             });
-            items.forEach(el => { if (!fresh.slice(0, keep).includes(el)) el.remove(); });
+            items.forEach(el => { if (!fresh.includes(el)) el.remove(); });
+            fresh.forEach((el, place) => { el.hidden = place >= keep; });
             if (fresh.length === 0) strip.querySelector('[data-empty]')?.removeAttribute('hidden');
         });
 
