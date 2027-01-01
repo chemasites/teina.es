@@ -570,6 +570,7 @@
     }
 
     .is-preview &,
+    .container:has(.desk-preview[hidden]) &,
     .container:has(.desk-store:not([hidden])) & {
         margin-right: auto;
     }
@@ -577,6 +578,7 @@
     @include wide {
         &,
         .is-preview &,
+        .container:has(.desk-preview[hidden]) &,
         .container:has(.desk-store:not([hidden])) & {
             justify-content: normal;
             min-width: 0;
@@ -674,7 +676,23 @@
         @extend %desk-plain-button;
     }
 
-    &[data-tone='wait']::after {
+    .desk-note {
+        flex-basis: 100%;
+        margin-top: -0.35rem;
+        font-size: 0.9375rem;
+        color: var(--color-text-light);
+    }
+
+    .desk-step {
+        flex-basis: 100%;
+        font-size: 0.875rem;
+
+        @include wide {
+            @include visually-hidden;
+        }
+    }
+
+    &[data-tone='wait']:not(.has-steps)::after {
         content: '';
         flex-basis: 100%;
         height: 2px;
@@ -683,13 +701,19 @@
     }
 
     &[data-tone='done'] {
+        column-gap: 0.9rem;
         padding-top: 1.5rem;
         padding-bottom: 1.75rem;
         animation: desk-done 0.7s ease-out;
 
-        p {
-            flex-basis: 100%;
-            margin-bottom: 0.5rem;
+        .desk-check {
+            width: 2.25rem;
+            height: 2.25rem;
+        }
+
+        p:not(.desk-note) {
+            flex-basis: 12rem;
+            margin-bottom: 0.25rem;
             font-family: var(--font-title, Georgia, serif);
             font-size: 1.625rem;
             font-weight: 300;
@@ -700,6 +724,80 @@
 
 @keyframes desk-wait {
     to { background-position: 100% 0; }
+}
+
+// A stretch of line for each step. On a phone a sentence under them names the one in hand, and where there is room each has
+// its own name.
+.desk-steps {
+    display: flex;
+    flex-basis: 100%;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    font-size: 0.875rem;
+    line-height: 1.3;
+    color: var(--color-text-light);
+    list-style: none;
+
+    li {
+        position: relative;
+        box-sizing: border-box;
+        flex: 1;
+        height: 3px;
+        margin: 0;
+        padding-top: 3px;
+        overflow: hidden;
+
+        &::before {
+            content: '';
+            position: absolute;
+            inset: 0 0 auto;
+            height: 3px;
+            background: var(--color-border);
+        }
+
+        @include wide {
+            height: auto;
+            padding-top: 0.6rem;
+        }
+    }
+
+    [data-state='done']::before {
+        background: var(--color-accent);
+    }
+
+    [data-state='now'] {
+        font-weight: 500;
+        color: var(--color-text);
+
+        &::before {
+            background: linear-gradient(90deg, transparent, var(--color-accent), transparent) 0 0 / 60% 100% no-repeat var(--color-border);
+            animation: desk-wait 1.1s ease-in-out infinite alternate;
+        }
+    }
+}
+
+.desk-check {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: var(--color-accent);
+    stroke-width: 2.5;
+    stroke-dasharray: 1;
+
+    path {
+        animation: desk-check 0.5s 0.15s ease-out backwards;
+    }
+
+    .desk-row & {
+        margin-right: 0.4rem;
+        vertical-align: -0.15em;
+    }
+}
+
+@keyframes desk-check {
+    from { stroke-dashoffset: 1; }
 }
 
 @keyframes desk-done {
@@ -1465,6 +1563,14 @@ desk-time {
     @extend %desk-plain-button;
 }
 
+// It waits for the second press.
+.desk-end [data-asking] {
+    padding: 0 0.9rem;
+    color: var(--color-bg);
+    background: var(--color-primary);
+    border: 1px solid var(--color-primary);
+}
+
 .desk.is-preview {
     .desk-tools,
     .desk-link,
@@ -1524,5 +1630,15 @@ desk-time {
             padding-top: 0.4rem;
             padding-bottom: 0.4rem;
         }
+    }
+}
+
+// An adopted site may not have this rule in its own styles.
+@media (prefers-reduced-motion: reduce) {
+    .desk *,
+    .desk *::before,
+    .desk *::after {
+        animation: none !important;
+        transition: none !important;
     }
 }

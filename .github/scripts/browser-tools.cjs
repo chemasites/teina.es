@@ -8,13 +8,13 @@ function readAsset(root, pathname) {
   let file = path.join(root, decodeURIComponent(pathname));
   if (!file.startsWith(root + path.sep)) file = path.join(root, 'index.html');
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
-  return fs.existsSync(file) ? { body: fs.readFileSync(file), contentType: TYPES[path.extname(file)] || 'application/octet-stream' } : null;
+  return fs.existsSync(file) ? { body: fs.readFileSync(file), made: fs.statSync(file).mtime.toUTCString(), contentType: TYPES[path.extname(file)] || 'application/octet-stream' } : null;
 }
 
 function sendAsset(response, root, pathname, headers, edit = body => body) {
   const asset = readAsset(root, pathname);
   const { body, contentType } = asset ?? readAsset(root, '/404.html');
-  response.writeHead(asset ? 200 : 404, { 'content-type': contentType, ...headers });
+  response.writeHead(asset ? 200 : 404, { 'content-type': contentType, ...(asset && { 'last-modified': asset.made }), ...headers });
   response.end(contentType === 'text/html' ? edit(body.toString()) : body);
 }
 

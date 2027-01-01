@@ -22,7 +22,7 @@ runChecks(async () => {
     const visit = async (hash = '') => {
       await page.goto('about:blank');
       await page.goto(`${origin}/admin/${hash}`);
-      await page.waitForFunction(() => document.querySelector('.desk-notice')?.textContent === '');
+      await page.waitForFunction(() => document.querySelector('.desk-notice')?.textContent !== 'Cargando…');
     };
     return {
       page,

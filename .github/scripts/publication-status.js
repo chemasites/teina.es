@@ -2,11 +2,10 @@
 // static/js/admin/texts.js.
 const mark = state => `\n\n<!-- estado: ${state} -->`;
 
-function receivedStatus({ edited }) {
-  return (edited
-    ? 'Cambios recibidos. Actualizando la web, tarda unos 2 minutos.'
-    : 'Recibido. Publicando en la web, tarda unos 2 minutos.') + mark('recibido');
-}
+const TIME = 'Suele tardar cerca de un minuto.';
+const receivedStatus = ({ edited }) => `${edited ? 'Cambios recibidos. Actualizando la web.' : 'Recibido. Publicando en la web.'} ${TIME}${mark('recibido')}`;
+// Takes the place of the one before. A page from an older version still reads that it has arrived.
+const uploadingStatus = ({ edited }) => `${receivedStatus({ edited })}\n<!-- paso: subiendo -->`;
 
 function failureStatus({ formError, runUrl }) {
   if (formError) return `No se ha publicado: ${formError}${mark('error')}`;
@@ -30,4 +29,4 @@ function publicationStatus({ deployed, withdrawn, pageUrl, runUrl }) {
 // Nothing on the web changes, so there is no deploy to wait for.
 const storedStatus = ({ verb }) => (verb === 'delete' ? `Borrador borrado.${mark('borrado')}` : `Guardado como borrador. No sale en la web.${mark('guardado')}`);
 
-module.exports = { storedStatus, publicationStatus, receivedStatus, failureStatus };
+module.exports = { storedStatus, uploadingStatus, publicationStatus, receivedStatus, failureStatus };

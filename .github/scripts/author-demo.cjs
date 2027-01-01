@@ -10,7 +10,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { promisify } = require('node:util');
 const { sendAsset } = require('./browser-tools.cjs');
-const { failureStatus, publicationStatus, receivedStatus, storedStatus } = require('./publication-status');
+const { failureStatus, publicationStatus, receivedStatus, storedStatus, uploadingStatus } = require('./publication-status');
 const { configFile, readConfig } = require('./site');
 
 const project = path.join(__dirname, '../..');
@@ -42,7 +42,8 @@ async function startDemo({ port = 0, host = 'localhost', delay = 4000, fixture =
 
   const kept = new Map();
   const issues = [];
-  const github = { kept, issues, online: true, wait: 0, delay };
+  // `delay` before the post is saved, `upload` before its deploy ends, `lag` until the web shows it, `broken` for a deploy that fails.
+  const github = { kept, issues, online: true, wait: 0, delay, upload: 0, lag: 0, broken: false };
   let builds = 0;
   let current = '';
   let publishing = Promise.resolve();
@@ -55,16 +56,21 @@ async function startDemo({ port = 0, host = 'localhost', delay = 4000, fixture =
     const page = path.join(next, 'admin/index.html');
     const html = Object.entries(QUICK).reduce((text, [name, wait]) => text.replace(new RegExp(`data-${name}="?\\d+"?`), `data-${name}="${wait}"`), fs.readFileSync(page, 'utf8'));
     fs.writeFileSync(page, html.replaceAll('https://api.github.com', `${origin}/github`).replace('AUTHOR_ISSUES_TOKEN', KEYS.site).replace('AUTHOR_DRAFTS_TOKEN', KEYS.drafts));
-    current = next;
+    return next;
   }
 
   // GitHub gives times in whole seconds.
   const now = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
-  const say = (issue, body) => issue.comments.push({ body, created_at: now(), user: { login: 'github-actions[bot]' } });
+  const say = (issue, body) => {
+    const comment = { body, created_at: now(), updated_at: now(), user: { login: 'github-actions[bot]' } };
+    issue.comments.push(comment);
+    return comment;
+  };
+  const sleep = time => new Promise(done => setTimeout(done, time));
   function publish(issue, edited) {
-    say(issue, receivedStatus({ edited }));
+    const received = say(issue, receivedStatus({ edited }));
     publishing = publishing.then(async () => {
-      await new Promise(done => setTimeout(done, github.delay));
+      await sleep(github.delay);
       const runUrl = `${origin}/github/runs/${issue.number}`;
       try {
         const result = await publishIssue(issue, {
@@ -81,8 +87,12 @@ async function startDemo({ port = 0, host = 'localhost', delay = 4000, fixture =
           say(issue, storedStatus(result));
           return;
         }
-        await build();
-        const status = publicationStatus({ deployed: true, withdrawn: !result.contentPath, pageUrl: `${origin}/${result.contentPath}`, runUrl });
+        Object.assign(received, { body: uploadingStatus({ edited }), updated_at: now() });
+        const [next] = await Promise.all([build(), sleep(github.upload)]);
+        const deployed = !github.broken;
+        if (deployed && github.lag) setTimeout(() => { current = next; }, github.lag);
+        else if (deployed) current = next;
+        const status = publicationStatus({ deployed, withdrawn: !result.contentPath, pageUrl: `${origin}/${result.contentPath}`, runUrl });
         issue.state = status.state;
         say(issue, status.body);
       } catch (error) {
@@ -141,7 +151,7 @@ async function startDemo({ port = 0, host = 'localhost', delay = 4000, fixture =
       if (changed) publish(issue, true);
       return [200, issue];
     }
-    return [200, issue.comments.filter(comment => comment.created_at >= (url.searchParams.get('since') ?? ''))];
+    return [200, issue.comments.filter(comment => comment.updated_at >= (url.searchParams.get('since') ?? ''))];
   }
 
   const server = http.createServer(async (request, response) => {
@@ -155,18 +165,23 @@ async function startDemo({ port = 0, host = 'localhost', delay = 4000, fixture =
       response.writeHead(status, { 'content-type': 'application/json' });
       return response.end(Buffer.isBuffer(answer) ? answer : JSON.stringify(answer ?? {}));
     }
-    return sendAsset(response, current, url.pathname, { 'cache-control': 'no-cache' });
+    // As GitHub Pages does, so the browser keeps old pages here too. The panel is asked for each time: the checks open it after
+    // each change as if they had waited.
+    const isKept = !url.pathname.startsWith('/admin/');
+    return sendAsset(response, current, url.pathname, { 'cache-control': isKept ? 'max-age=600' : 'no-cache' });
   });
   await once(server.listen(port, host === 'localhost' ? 'localhost' : '0.0.0.0'), 'listening');
   const address = /** @type {import('node:net').AddressInfo} */ (server.address());
   origin = `http://${host}:${address.port}`;
-  await build();
+  current = await build();
   return {
     origin,
     github,
     drafts,
     work,
     settled: () => publishing,
+    // As when somebody else's change reaches the web.
+    rebuild: async () => { current = await build(); },
     async close() {
       await publishing;
       server.closeAllConnections();
@@ -178,7 +193,8 @@ async function startDemo({ port = 0, host = 'localhost', delay = 4000, fixture =
 
 if (require.main === module) {
   const [port = '1112', host] = process.argv.slice(2);
-  startDemo({ port: Number(port), host }).then(({ origin, close }) => {
+  startDemo({ port: Number(port), host }).then(({ github, origin, close }) => {
+    github.upload = 4000;
     console.log(`${origin}/admin/`);
     for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => close().then(() => process.exit()));
   });

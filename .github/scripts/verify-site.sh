@@ -58,6 +58,7 @@ if $browser; then
   # The long checks prove the core with the pages of zola-folio, and an adopted site has others.
   if $core && ! grep -q '"adopted": true' folio.lock.json 2>/dev/null; then
     start author-checks
+    start publication-checks
     start shelf-checks
   fi
   failed=''

@@ -1,8 +1,9 @@
 // The text on the sheet: its fields, its cover, its buttons, and what the page tells him about it.
-import { all, element, find, fresh, page, pictures } from './dom.js';
+import { all, checkMark, element, find, fresh, page, pictures } from './dom.js';
 import { createEditor } from './editor.js';
 import { KINDS, SUPPORT } from './kinds.js';
 import './pickers.js';
+import { progressOf, stepsOf } from './progress.js';
 import { titleOf } from './texts.js';
 import { STATES, describe, isLive, isWaiting, lifeOf, postOf } from './states.js';
 
@@ -99,6 +100,9 @@ export function openSheet({ desk, photos, sendingState, hasShelf }) {
         hero.hidden = !url;
     }
 
+    // The button that waits for a second press.
+    let asking = null;
+
     function drawActions() {
         const state = sendingState(open.id) ?? lifeOf(open);
         const isOnSite = isLive(open);
@@ -112,33 +116,58 @@ export function openSheet({ desk, photos, sendingState, hasShelf }) {
         store.disabled = isWaiting(state) || state === 'stored';
         const withdraw = find('.desk-withdraw');
         withdraw.hidden = !isOnSite || isWaiting(state);
-        withdraw.textContent = 'Quitar de la web';
+        if (asking !== withdraw) withdraw.textContent = 'Quitar de la web';
         const discard = find('.desk-discard');
         discard.hidden = !desk.entries.has(open.id) || isWaiting(state);
-        discard.textContent = isOnSite ? 'Descartar cambios' : 'Borrar borrador';
+        if (asking !== discard) discard.textContent = isOnSite ? 'Descartar cambios' : 'Borrar borrador';
         const link = open.result?.link ?? postOf(open)?.url;
         find('.desk-live').hidden = !link || !isOnSite;
         if (link) find('.desk-live').href = fresh(link);
     }
 
-    function message(words, { link = undefined, tone = '' } = {}) {
+    let said = '';
+    function message(words, { note = '', link = undefined, tone = '', steps = undefined } = {}) {
         const box = find('.desk-message');
-        box.replaceChildren(...(words ? [element('p', '', words)] : []));
-        box.dataset.tone = tone;
-        if (link) {
-            const view = element('a', 'btn btn-primary', 'Ver en la web');
-            view.href = fresh(link);
-            const back = element('a', '', 'Volver');
-            back.href = '#';
-            box.append(view, back);
+        // A readout says again what is put again, and a drawing starts over.
+        const saying = JSON.stringify([words, note, link, tone, steps?.names]);
+        if (saying !== said || !['wait', 'done'].includes(tone)) {
+            box.replaceChildren(...(words ? [element('p', '', words)] : []));
+            if (note) box.append(element('p', 'desk-note', note));
+            box.dataset.tone = tone;
+            box.classList.toggle('has-steps', Boolean(steps));
+            if (tone === 'done') box.prepend(checkMark());
+            if (steps) {
+                const list = element('ol', 'desk-steps');
+                list.setAttribute('aria-hidden', 'true');
+                list.append(...steps.names.map(name => element('li', '', name)));
+                box.append(list, element('p', 'desk-step'));
+            }
+            if (link) {
+                const view = element('a', 'btn btn-primary', 'Ver en la web');
+                view.href = fresh(link);
+                const back = element('a', '', 'Volver');
+                back.href = '#';
+                box.append(view, back);
+            }
+            box.hidden = !words;
         }
-        box.hidden = !words;
+        said = saying;
+        if (!steps) return;
+        box.querySelectorAll('li').forEach((step, index) => { step.dataset.state = index < steps.at ? 'done' : index === steps.at ? 'now' : ''; });
+        const line = `Paso ${steps.at + 1} de ${steps.names.length}: ${steps.names[steps.at].toLowerCase()}.`;
+        if (box.querySelector('.desk-step').textContent !== line) box.querySelector('.desk-step').textContent = line;
     }
 
     function drawMessage() {
         const state = lifeOf(open);
         const copy = open.copy ? 'Es otra versión del mismo texto, editada a la vez en otro dispositivo. Quédate con una y borra la otra.' : '';
-        message(describe(open, 'sheet') ?? copy, { link: state === 'published' && open.result.link, tone: STATES[state].tone });
+        const hasEnded = ['published', 'updated', 'late', 'unseen'].includes(state);
+        message(describe(open, 'sheet') ?? copy, {
+            note: describe(open, 'note'),
+            link: hasEnded ? (open.result ?? progressOf(open)).link : undefined,
+            tone: STATES[state].tone,
+            steps: stepsOf(open, state),
+        });
     }
 
     // What the form asks for and he has not written.
@@ -171,6 +200,8 @@ export function openSheet({ desk, photos, sendingState, hasShelf }) {
 
     function show(text) {
         open = text;
+        said = '';
+        ask(null);
         const { name, fields: form } = KINDS[text.kind];
         const card = form.some(({ id }) => id === 'content') ? '' : name;
         const asked = Object.fromEntries(form.map(field => [field.id, field]));
@@ -299,19 +330,30 @@ export function openSheet({ desk, photos, sendingState, hasShelf }) {
         if (open && files.length && 'content' in open.fields) editor.addPhotos(files);
     });
 
-    // Two presses for what cannot be taken back. A double click is one.
+    // Two presses for what cannot be taken back. A double click is one. It waits for the second one as long as it takes, until
+    // he presses something else.
+    function ask(button) {
+        asking?.removeAttribute('data-asking');
+        asking = button;
+        asking?.setAttribute('data-asking', '');
+        if (open) drawActions();
+    }
     function twice(button, words, act) {
         let asked = 0;
         button.addEventListener('click', () => {
-            if (button.textContent === words) {
-                if (Date.now() - asked > 700) act();
+            if (asking === button) {
+                if (Date.now() - asked < 700) return;
+                ask(null);
+                act();
                 return;
             }
             asked = Date.now();
+            ask(button);
             button.textContent = words;
-            setTimeout(() => { if (open) drawActions(); }, 5000);
         });
     }
+    document.addEventListener('click', ({ target }) => { if (asking && !asking.contains(target)) ask(null); });
+    document.addEventListener('keydown', ({ key }) => { if (asking && key === 'Escape') ask(null); });
 
     return {
         get text() { return open; },
@@ -331,6 +373,11 @@ export function openSheet({ desk, photos, sendingState, hasShelf }) {
         drawActions,
         drawMessage,
         drawSaved,
+        // Takes him to the button that shows it on the web, unless he is writing.
+        focusEnd() {
+            const { activeElement } = document;
+            if (!activeElement || activeElement === document.body || activeElement.closest('.desk-bar')) find('.desk-message .btn')?.focus({ preventScroll: true });
+        },
         message,
         photoChanged() {
             editor.photoChanged();

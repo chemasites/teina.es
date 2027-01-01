@@ -6,7 +6,7 @@ Todo se hace desde una página: **https://teina.es/admin/**. Guárdala en favori
 
 1. Toca **Nuevo concierto**.
 2. Rellena la fecha, la ciudad y el acceso (público o privado). Lo demás es opcional: sala, hora, región, enlace de entradas y precio.
-3. Toca **Publicar**. En unos 2 minutos está en la web, en español y en inglés.
+3. Toca **Publicar**. El panel te enseña cada paso y te avisa cuando ya se ve en la web, en español y en inglés. Suele tardar cerca de un minuto, y puedes cerrar la página.
 
 Si aún no sabes la hora, déjala vacía. La web muestra "--:--" hasta que la pongas.
 
@@ -34,6 +34,6 @@ Los conciertos pasados no hay que quitarlos: la web los mueve sola a la lista de
 
 ## Si algo falla
 
-- **No ves el cambio en la web:** espera 2 minutos y recarga la página.
+- **No ves el cambio en la web:** espera a que el panel diga que está publicado y recarga la página.
 - **Te quedas sin conexión:** lo que has escrito sigue en ese dispositivo. Publícalo cuando vuelva.
 - **Has olvidado la contraseña:** avisa a quien lleva la web.

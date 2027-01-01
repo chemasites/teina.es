@@ -22,7 +22,7 @@ runChecks(async () => {
     page.on('pageerror', error => errors.push(error.message));
     return page;
   }
-  const ready = page => page.waitForFunction(() => document.querySelector('.desk-notice')?.textContent === '');
+  const ready = page => page.waitForFunction(() => document.querySelector('.desk-notice')?.textContent !== 'Cargando…');
   const visit = async (page, hash = '') => {
     await page.goto('about:blank');
     await page.goto(`${origin}/admin/${hash}`);
@@ -102,7 +102,7 @@ runChecks(async () => {
 
     await check('publishes it, and readers see what he saw', async () => {
       await desktop.locator('.desk-publish').click();
-      await says(desktop, 'Tarda unos 2 minutos');
+      await says(desktop, 'Suele tardar cerca de un minuto');
       await demo.settled();
       await says(desktop, 'Publicado.');
       const [{ sent, issue }] = texts();
@@ -140,7 +140,7 @@ runChecks(async () => {
       assert.match(await desktop.locator('.desk-publish').textContent(), /Publicar\scambios/);
       await desktop.locator('.desk-publish').click();
       await demo.settled();
-      await says(desktop, 'Publicado.');
+      await says(desktop, 'Cambios publicados.');
       assert.equal(await article(), `Corregido. ${before}`);
       const file = fs.readFileSync(path.join(demo.work, 'content', texts()[0].file), 'utf8');
       assert.match(file, /^aliases = \["\/blog\/silla\/"\]$/m);
@@ -195,7 +195,7 @@ runChecks(async () => {
       await saved(desktop);
       await desktop.locator('.desk-publish').click();
       await demo.settled();
-      await says(desktop, 'Publicado.');
+      await says(desktop, 'Cambios publicados.');
       assert.match(read(), /^title = "Yecla"$/m);
       assert.doesNotMatch(read(), /^(time|venue) = /m);
       await visit(desktop);
@@ -288,11 +288,11 @@ runChecks(async () => {
       await visit(phone);
       github.wait = 400;
       await desktop.locator('.desk-publish').click();
-      await desktop.waitForFunction(() => document.querySelector('.desk-message').textContent === 'Enviando…');
+      await desktop.waitForFunction(() => document.querySelector('.desk-message p')?.textContent === 'Enviando…');
       await desktop.waitForTimeout(500);
       await desktop.fill('.desk-excerpt', 'Primera frase. Y otra que llega tarde.');
       await desktop.evaluate(() => document.querySelector('.desk-publish').click());
-      await says(desktop, 'Tarda unos 2 minutos');
+      await says(desktop, 'Suele tardar cerca de un minuto');
       github.wait = 0;
       await demo.settled();
       await desktop.waitForFunction(() => /Publicar\scambios/.test(document.querySelector('.desk-publish').textContent));
@@ -308,7 +308,7 @@ runChecks(async () => {
       await phone.waitForFunction(() => document.querySelector('.desk-excerpt').value.includes('llega tarde'));
       await phone.locator('.desk-publish').click();
       await demo.settled();
-      await says(phone, 'Publicado.');
+      await says(phone, 'Cambios publicados.');
       assert.equal(github.issues.length, before + 1);
 
       // The desktop has it open; the phone loads the list again, which takes the published text off the drafts.
@@ -327,10 +327,10 @@ runChecks(async () => {
       await phone.waitForFunction(() => document.querySelector('.desk-title').value === 'A cuatro manos');
       github.delay = 1200;
       await desktop.locator('.desk-publish').click();
-      await says(desktop, 'Tarda unos 2 minutos');
+      await says(desktop, 'Suele tardar cerca de un minuto');
       await desktop.waitForTimeout(400);
       await phone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-      await says(phone, 'Tarda unos 2 minutos');
+      await says(phone, 'Suele tardar cerca de un minuto');
       await demo.settled();
       github.delay = 50;
       await says(desktop, 'Publicado.');
@@ -351,7 +351,7 @@ runChecks(async () => {
       await confirm(desktop, '.desk-withdraw', 'Sí, quitar de la web');
       await desktop.locator('.desk-back').click();
       await row.getByText('Editar').click();
-      await says(desktop, 'Tarda unos 2 minutos');
+      await says(desktop, 'Suele tardar cerca de un minuto');
       github.wait = 0;
       await demo.settled();
       await says(desktop, 'Ya no está en la web.');
@@ -489,6 +489,10 @@ runChecks(async () => {
       await phone.locator('.desk-web li:visible', { hasText: 'La biblioteca' }).getByText('Editar').click();
       await body(phone).locator('.gallery-grid img').first().waitFor();
       assert.equal(await body(phone).locator('.media-block').count(), 1);
+      // That photo is 900 pixels wide.
+      const work = await (await phone.request.get(`${origin}/proyectos/la-biblioteca-de-la-escuela/`)).text();
+      const widths = name => work.match(/srcset="[^"]*"/g).filter(sizes => sizes.includes(name)).map(sizes => sizes.match(/\d+w/g).join(' '));
+      assert.deepEqual([widths('biblioteca-3'), widths('biblioteca-2')], [['400w 600w 800w 900w'], ['400w 600w 800w 1200w']], 'no photo is enlarged');
       assert.equal(await overflows(phone), false);
     });
 

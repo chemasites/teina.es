@@ -109,6 +109,8 @@ test('says where a text is in its life', () => {
     ['withdrawing', { sent: { ...sent, action: 'withdraw' } }, true],
     ['slow', { sent: { ...sent, action: 'withdraw', at: '2020-01-01T00:00:00Z' } }, true],
     ['published', after('publicado'), true],
+    ['updating', { sent: { ...sent, again: true } }, true],
+    ['updated', { ...after('publicado'), sent: { ...sent, again: true } }, true],
     ['edited', after('publicado', 'now'), true],
     ['withdrawn', after('retirado', 'now'), false],
     ['rejected', after('error', 'now'), true],
@@ -134,4 +136,12 @@ test('only the site itself says that a text is published', () => {
     status.receivedStatus({ edited: true }), status.failureStatus({ formError: 'Falta la foto' }), status.failureStatus({ runUrl }),
     status.publicationStatus({ deployed: false, runUrl }).body, published('https://site.example/'), status.publicationStatus({ deployed: true, withdrawn: true, runUrl }).body,
   ].map(body => read(body).state), ['recibido', 'error', 'fallo', 'fallo', 'publicado', 'retirado']);
+  // An older page knows only the first mark.
+  const uploading = read(status.uploadingStatus({ edited: true }));
+  assert.deepEqual([uploading.state, uploading.isUploading, read(status.receivedStatus({ edited: true })).isUploading], ['recibido', true, false]);
+
+  // What was made before the text was saved is old, whoever answers later.
+  const comment = (body, time) => ({ body, created_at: '2030-01-01T00:00:00Z', updated_at: time, user: { login: 'github-actions[bot]' } });
+  const both = [comment(status.uploadingStatus({ edited: true }), '2030-01-01T00:01:00Z'), comment(published('https://site.example/'), '2030-01-01T00:02:00Z')];
+  assert.equal(answer(both, 'https://site.example').savedAt, '2030-01-01T00:01:00Z');
 });

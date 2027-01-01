@@ -61,32 +61,34 @@ export const missing = (form, fields) => form.filter(({ id, required }) => requi
 export const wrongNumber = (form, fields) => form.find(({ id, type }) => type === 'number' && fields[id] && !/^\d+(\.\d{1,2})?$/.test(fields[id]));
 
 // After this long without an answer he can publish again: the answer may be lost.
-const SLOW = 15 * 60 * 1000;
+export const SLOW = 15 * 60 * 1000;
 
 export const DOING = { publish: 'publishing', withdraw: 'withdrawing', draft: 'storing', delete: 'deleting' };
 
-// Where a text is in its life: what he sent last ({ action, at, changed }), what the site answered (see `answer`) and what he
-// has typed since. `onSite`: readers can see it, maybe as it was before.
+// Where a text is in its life: what he sent last ({ action, at, changed }, with `again` when it was on the site already), what
+// the site answered (see `answer`) and what he has typed since. `onSite`: readers can see it, maybe as it was before.
 export function stateOf({ sent, result, changed, stored }, onSite) {
     if (sent && !result) {
         if (Date.now() - Date.parse(sent.at) > SLOW) return 'slow';
-        return DOING[sent.action];
+        return sent.again ? 'updating' : DOING[sent.action];
     }
     if (stored && (result ? result.state === 'guardado' && changed === sent.changed : !changed)) return 'stored';
     if (result?.state === 'guardado') return 'draft';
     if (result && result.state !== 'publicado') return { error: 'rejected', fallo: 'failed', retirado: 'withdrawn' }[result.state];
-    if (result && changed === sent.changed) return 'published';
+    if (result && changed === sent.changed) return sent.again ? 'updated' : 'published';
     return onSite ? 'edited' : 'draft';
 }
 
 // What the publishing workflow has answered since the text was sent. Anyone can comment on a public issue, so only its
-// own comments count, and only a link to this site.
+// own comments count, and only a link to this site. `isUploading`: the text is saved and on its way to the web,
+// since `savedAt`.
 export function answer(comments, origin) {
     const own = comments.filter(({ user }) => user?.login === 'github-actions[bot]');
-    const states = own.flatMap(({ body }) => {
+    const states = own.flatMap(({ body, created_at: at }) => {
         const state = /<!-- estado: (\w+) -->/.exec(body)?.[1];
         if (!state) return [];
-        return [{ state, link: state === 'publicado' ? body.match(/https?:\/\/[^\s)]+/g)?.find(url => url.startsWith(`${origin}/`)) : undefined, words: body.split('\n')[0].replace(/^No se ha publicado: /, '') }];
+        return [{ state, at, isUploading: body.includes('<!-- paso: subiendo -->'), link: state === 'publicado' ? body.match(/https?:\/\/[^\s)]+/g)?.find(url => url.startsWith(`${origin}/`)) : undefined, words: body.split('\n')[0].replace(/^No se ha publicado: /, '') }];
     });
-    return states.at(-1) ?? null;
+    const savedAt = own.filter(({ body }) => body.includes('<!-- paso: subiendo -->')).at(-1)?.updated_at;
+    return states.length ? { ...states.at(-1), savedAt } : null;
 }
