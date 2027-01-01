@@ -489,6 +489,10 @@ runChecks(async () => {
       await phone.locator('.desk-web li:visible', { hasText: 'La biblioteca' }).getByText('Editar').click();
       await body(phone).locator('.gallery-grid img').first().waitFor();
       assert.equal(await body(phone).locator('.media-block').count(), 1);
+      // That photo is 900 pixels wide.
+      const work = await (await phone.request.get(`${origin}/proyectos/la-biblioteca-de-la-escuela/`)).text();
+      const widths = name => work.match(/srcset="[^"]*"/g).filter(sizes => sizes.includes(name)).map(sizes => sizes.match(/\d+w/g).join(' '));
+      assert.deepEqual([widths('biblioteca-3'), widths('biblioteca-2')], [['400w 600w 800w 900w'], ['400w 600w 800w 1200w']], 'no photo is enlarged');
       assert.equal(await overflows(phone), false);
     });
 

@@ -25,10 +25,10 @@ async function load(url) {
     return { isThere: answer.ok, made: Date.parse(answer.headers.get('last-modified') ?? '') };
 }
 
-// The whole site is built again for each change, so a page made before it was sent is an old one. A host that does not say
-// when it was made is taken at its word.
-export async function isOnWeb({ kind, sent }, { state, link }) {
-    const isNew = ({ made }) => !(made < Date.parse(sent.at));
+// The whole site is built again for each change, so a page made before this one was saved is an old one, also when the change of
+// another text made it. A host that does not say when it was made is taken at its word.
+export async function isOnWeb({ kind, sent }, { state, link, savedAt = sent.at }) {
+    const isNew = ({ made }) => !(made < Date.parse(savedAt));
     const address = link ?? sent.link;
     const post = address && load(address).then(answer => (state === 'retirado' ? !answer.isThere : answer.isThere && isNew(answer)));
     // A site may have a section without a page of its own.

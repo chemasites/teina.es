@@ -139,4 +139,9 @@ test('only the site itself says that a text is published', () => {
   // An older page knows only the first mark.
   const uploading = read(status.uploadingStatus({ edited: true }));
   assert.deepEqual([uploading.state, uploading.isUploading, read(status.receivedStatus({ edited: true })).isUploading], ['recibido', true, false]);
+
+  // What was made before the text was saved is old, whoever answers later.
+  const comment = (body, time) => ({ body, created_at: '2030-01-01T00:00:00Z', updated_at: time, user: { login: 'github-actions[bot]' } });
+  const both = [comment(status.uploadingStatus({ edited: true }), '2030-01-01T00:01:00Z'), comment(published('https://site.example/'), '2030-01-01T00:02:00Z')];
+  assert.equal(answer(both, 'https://site.example').savedAt, '2030-01-01T00:01:00Z');
 });

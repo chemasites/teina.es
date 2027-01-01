@@ -160,6 +160,42 @@ runChecks(async () => {
       await says(desktop, 'Cambios publicados.');
     });
 
+    await check('does not take the change of another text for this one', async () => {
+      await newCard(desktop, 'Casi a la vez', 'Una entrevista.');
+      await desktop.locator('.desk-publish').click();
+      await says(desktop, 'Publicado.');
+      // Times are in whole seconds: sent, another deploy, and saved, each in its own.
+      Object.assign(github, { delay: 2500, lag: 1500 });
+      await desktop.fill('.desk-excerpt', 'Una entrevista corregida.');
+      await desktop.locator('.desk-publish').click();
+      await says(desktop, 'Paso 2 de 4');
+      await desktop.waitForTimeout(1100);
+      await demo.rebuild();
+      await demo.settled();
+      await desktop.waitForTimeout(700);
+      assert.doesNotMatch(await desktop.locator('.desk-message').textContent(), /Cambios publicados/);
+      await says(desktop, 'Cambios publicados.');
+      Object.assign(github, { delay: 50, lag: 0 });
+    });
+
+    await check('looks again at what it could not see on the web', async () => {
+      await newCard(desktop, 'Sin comprobar', 'Una entrevista.');
+      await desktop.locator('.desk-publish').click();
+      await says(desktop, 'Publicado.');
+      await confirm(desktop, '.desk-withdraw', 'Sí, quitar de la web');
+      await says(desktop, 'Ya no está en la web.');
+      await saved(desktop);
+      const [name, { bytes }] = [...github.kept].find(([, file]) => file.bytes.includes('Sin comprobar'));
+      const text = JSON.parse(bytes.toString());
+      const isUnseen = () => JSON.parse(github.kept.get(name).bytes.toString()).result.isUnseen;
+      text.result.isUnseen = true;
+      github.kept.set(name, { sha: 'unseen', bytes: Buffer.from(JSON.stringify(text)) });
+      await visit(desktop, `#${text.id}`);
+      await says(desktop, 'Ya no está en la web.');
+      for (let left = 50; left && isUnseen(); left -= 1) await desktop.waitForTimeout(100);
+      assert.equal(isUnseen(), undefined);
+    });
+
     await check('leaves no old page in the browser', async () => {
       // Playwright keeps nothing in a context that watches its requests, as the others do.
       const context = await browser.newContext();

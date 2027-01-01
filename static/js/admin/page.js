@@ -214,7 +214,7 @@ async function outcome(text) {
     if (state === 'recibido') return { step: isUploading ? 2 : 1 };
     const result = { state, link, words };
     if (!['publicado', 'retirado'].includes(state) || await isOnWeb(text, found)) return { result };
-    if (Date.now() - Date.parse(text.sent.at) > SLOW) return { result: { ...result, isUnseen: true } };
+    if (Date.now() - Date.parse(text.sent.at) > SLOW) return { result: { ...result, savedAt: found.savedAt, isUnseen: true } };
     return { step: 2, link, isLate: Date.now() - Date.parse(at) > Number(page.dataset.seenWithin) };
 }
 
@@ -251,6 +251,19 @@ async function isPending(id) {
     desk.put(text);
     tell(text);
     return false;
+}
+
+// The web was too late the last time he was here, and it has had time since.
+async function lookAgain(id) {
+    const { text } = desk.entries.get(id);
+    const { result } = text;
+    if (!await isOnWeb(text, result) || desk.entries.get(id)?.text !== text || text.result !== result) return;
+    const { state, link, words } = result;
+    text.result = { state, link, words };
+    desk.put(text);
+    if (sheet.text?.id !== id) return;
+    sheet.drawActions();
+    sheet.drawMessage();
 }
 
 // Says how it ended wherever he is: on the sheet, in the list or in another tab.
@@ -317,6 +330,7 @@ notice(!problem ? '' : problem.status ? `Lo que escribas solo se guardará en es
 for (const [id, { text }] of desk.entries) {
     // This page was made after the text was sent, and its list has the post: the draft is no longer needed.
     if (isAsPublished(text) && text.result && built >= text.sent.at && postOf(text)?.issue === text.issue) desk.remove(id).then(drawList, () => {});
+    else if (text.result?.isUnseen) lookAgain(id);
     else watch(id);
 }
 // The text he asks for first: its photos go before the covers of the list.

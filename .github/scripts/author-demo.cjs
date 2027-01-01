@@ -180,6 +180,8 @@ async function startDemo({ port = 0, host = 'localhost', delay = 4000, fixture =
     drafts,
     work,
     settled: () => publishing,
+    // As when somebody else's change reaches the web.
+    rebuild: async () => { current = await build(); },
     async close() {
       await publishing;
       server.closeAllConnections();
