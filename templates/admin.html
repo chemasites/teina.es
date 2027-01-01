@@ -4,7 +4,7 @@
 
 {% block head %}
 <link rel="preconnect" href="https://api.github.com" crossorigin>
-{% set modules = ["admin/desk", "admin/dom", "admin/editor", "admin/github", "admin/kinds", "admin/list", "admin/markdown", "admin/photos", "admin/pickers", "admin/sheet", "admin/shelf", "admin/states", "admin/texts", "vendor/prosemirror"] %}
+{% set modules = ["admin/desk", "admin/dom", "admin/editor", "admin/github", "admin/kinds", "admin/list", "admin/markdown", "admin/photos", "admin/pickers", "admin/progress", "admin/sheet", "admin/shelf", "admin/states", "admin/texts", "vendor/prosemirror"] %}
 {# What each `import` loads: the file of this version, never one that the browser kept from another. #}
 <script type="importmap">
 {
@@ -24,6 +24,7 @@
 {# For the author, so in Spanish only. The deploy puts the two keys in and seals the page: .github/scripts/lock-page.js. #}
 {% block content %}
 {% set folio = load_data(path="folio.json") %}
+{% set home = get_section(path="_index.md") %}
 <div class="desk"
     data-api="https://api.github.com"
     data-site="{{ config.extra.repository }}"
@@ -32,7 +33,10 @@
     data-drafts="{{ config.extra.drafts_repository }}"
     data-drafts-key="AUTHOR_DRAFTS_TOKEN"
     {% endif %}
-    data-look-every="10000"
+    data-look-every="5000"
+    data-usual="90000"
+    data-seen-within="60000"
+    data-pages="{{ home.permalink }}{% for one in home.translations %} {{ one.permalink }}{% endfor %}"
     data-save-after="2500"
     data-save-every="20000"
     data-built="{{ now(utc=true) | date(format='%Y-%m-%dT%H:%M:%SZ') }}">
@@ -65,7 +69,7 @@
             </div>
             {% for about in folio.kinds %}
             {% set listed = get_section(path=about.section ~ "/_index.md") %}
-            <details{% if loop.first %} open{% endif %}>
+            <details{% if loop.first %} open{% endif %} data-kind="{{ about.id }}" data-pages="{{ listed.permalink }}{% for one in listed.translations %} {{ one.permalink }}{% endfor %}">
                 <summary>{{ listed.title }} <span>{{ listed.pages | length }}</span></summary>
                 <ul class="desk-list">
                     {% for post in listed.pages %}
@@ -96,7 +100,7 @@
                 <button type="button" class="desk-store" hidden>Guardar borrador</button>
                 <button type="button" class="btn btn-primary desk-publish">Publicar</button>
             </div>
-            <div class="desk-message" role="status" hidden></div>
+            <div class="desk-message" role="status" aria-atomic="false" hidden></div>
         </div>
 
         <article class="article-page desk-sheet">

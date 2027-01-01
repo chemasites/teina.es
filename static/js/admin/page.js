@@ -7,8 +7,9 @@ import { openList } from './list.js';
 import { openPhotos } from './photos.js';
 import { openSheet } from './sheet.js';
 import { openShelf } from './shelf.js';
-import { lifeOf, postOf, posts } from './states.js';
-import { DOING, answer, deletionBody, draftNeeds, issueBody, kindOf, missing, photosOf, readPost, titleOf, withdrawalBody, wrongNumber } from './texts.js';
+import { isOnWeb, progressOf, setProgress, stepsOf } from './progress.js';
+import { describe, isAsPublished, isLive, lifeOf, postOf, posts } from './states.js';
+import { DOING, SLOW, answer, deletionBody, draftNeeds, issueBody, kindOf, missing, photosOf, readPost, titleOf, withdrawalBody, wrongNumber } from './texts.js';
 
 // GitHub takes 65,536 characters in an issue.
 const LONGEST = 65000;
@@ -20,7 +21,7 @@ const site = connect({ api, repository: siteName, key: siteKey });
 // Without it, drafts are posts of the site that Zola leaves out.
 const drafts = draftsName && connect({ api, repository: draftsName, key: draftsKey });
 
-// Texts on their way to GitHub, by their id: { text, action }.
+// Texts on their way to GitHub, by their id: { text, state }.
 const sending = new Map();
 
 const drawText = id => {
@@ -45,7 +46,7 @@ const desk = !drafts ? openShelf({ site, onChange: drawText, onCopied }) : openD
 });
 const photos = openPhotos({ drafts: drafts || site, onChange: () => sheet.photoChanged() });
 const list = openList({ desk, photos });
-const sheet = openSheet({ desk, photos, hasShelf: !drafts, sendingState: id => DOING[sending.get(id)?.action] });
+const sheet = openSheet({ desk, photos, hasShelf: !drafts, sendingState: id => sending.get(id)?.state });
 
 // Not while a text covers it.
 const drawList = () => { if (!sheet.text) list.draw(); };
@@ -70,6 +71,8 @@ const wanted = () => decodeURIComponent(location.hash.slice(1));
 async function route() {
     const id = wanted();
     if (id === sheet.text?.id) return;
+    // He has gone on to something else, so the news of the last one is old.
+    if (id && find('.desk-notice').textContent === news) find('.desk-notice').textContent = '';
     const post = posts.get(id);
     const known = sending.get(id)?.text ?? desk.entries.get(id)?.text ?? (post && list.workingCopy(post));
     const kind = /^crear-(\w+)$/.exec(id)?.[1];
@@ -147,8 +150,12 @@ async function send(action) {
         sheet.askAgain(wrong);
         return;
     }
-    sending.set(text.id, { text, action });
-    sheet.message('Enviando…');
+    const again = action === 'publish' && isLive(text);
+    const state = again ? 'updating' : DOING[action];
+    const before = progressOf(text);
+    setProgress(text, { step: 0 });
+    sending.set(text.id, { text, state });
+    sheet.message('Enviando…', { tone: 'wait', steps: stepsOf(text, state) });
     sheet.drawActions();
     try {
         if (!(await isLatest(text.id))) return;
@@ -158,7 +165,7 @@ async function send(action) {
         }
         const moment = new Date().toISOString();
         // What the repository will have: without it, a text taken off with changes in it would look finished.
-        const isWhole = action === 'draft' || (action === 'withdraw' && (!text.changed || lifeOf(text) === 'published'));
+        const isWhole = action === 'draft' || (action === 'withdraw' && (!text.changed || isAsPublished(text)));
         text.changed ||= moment;
         // What he types from here on is not in what is sent.
         const { changed } = text;
@@ -173,8 +180,10 @@ async function send(action) {
             ? await site.send('PATCH', `/issues/${text.issue}`, { title, body, state: 'open' })
             : await site.send('POST', '/issues', { title, body });
         text.issue = issue.number;
-        text.sent = { action, at: issue.updated_at, changed, ...(!drafts && isWhole && { fields }) };
+        const link = text.result?.link ?? text.sent?.link ?? postOf(text)?.url;
+        text.sent = { action, at: issue.updated_at, changed, ...(again && { again }), ...(link && { link }), ...(!drafts && isWhole && { fields }) };
         delete text.result;
+        setProgress(text, { step: 1 });
         desk.put(text);
         desk.save(text.id);
         watch(text.id);
@@ -183,6 +192,7 @@ async function send(action) {
         sheet.message(error.status ? `No se ha podido publicar. Tu texto está guardado. Inténtalo más tarde. ${SUPPORT}` : 'No hay conexión. Tu texto está guardado en este dispositivo. Publícalo cuando vuelva.');
     } finally {
         sending.delete(text.id);
+        if (progressOf(text)?.step === 0) setProgress(text, before);
         if (sheet.text) sheet.drawActions();
     }
 }
@@ -195,35 +205,70 @@ async function watch(id) {
     watching.delete(id);
 }
 
+// What the site says now: the `result`, or else how far it has got. A change counts as published when this page has seen it on
+// the web.
+async function outcome(text) {
+    const found = answer(await site.read(`/issues/${text.issue}/comments?per_page=100&since=${encodeURIComponent(text.sent.at)}`), location.origin);
+    if (!found) return { step: 1 };
+    const { state, link, words, at, isUploading } = found;
+    if (state === 'recibido') return { step: isUploading ? 2 : 1 };
+    const result = { state, link, words };
+    if (!['publicado', 'retirado'].includes(state) || await isOnWeb(text, found)) return { result };
+    if (Date.now() - Date.parse(text.sent.at) > SLOW) return { result: { ...result, isUnseen: true } };
+    return { step: 2, link, isLate: Date.now() - Date.parse(at) > Number(page.dataset.seenWithin) };
+}
+
 // Asks once how the publication goes. False when there is nothing more to wait for.
 async function isPending(id) {
     const text = desk.entries.get(id)?.text;
     if (!text?.sent || text.result) return false;
-    try {
-        const found = answer(await site.read(`/issues/${text.issue}/comments?per_page=100&since=${encodeURIComponent(text.sent.at)}`), location.origin);
-        if (found && found.state !== 'recibido') {
-            if (found.state === 'borrado') {
-                await desk.remove(id);
-                if (sheet.text?.id === id) location.hash = '';
-                notice('El borrador se ha borrado.');
-                drawList();
-                return false;
-            }
-            text.result = found;
-            text.stored = ['guardado', 'retirado'].includes(found.state) || (text.stored && found.state !== 'publicado');
-            if (!drafts && ['guardado', 'retirado'].includes(found.state)) Object.assign(text, { live: false, base: text.sent.fields });
-            if (found.state === 'publicado') text.live = true;
-            if (found.state === 'retirado') text.live = false;
-            desk.put(text);
-            // The browser would go on showing the old list.
-            fetch(location.pathname, { cache: 'reload' }).catch(() => {});
-        }
-    } catch { /* Asks again below. */ }
-    if (sheet.text?.id === id) {
+    const { sent } = text;
+    const { result, ...now } = await outcome(text).catch(() => progressOf(text) ?? {});
+    // Meanwhile he may have sent it again, or another device may have brought another version.
+    if (desk.entries.get(id)?.text !== text || text.sent !== sent) return desk.entries.has(id);
+    if (sending.has(id)) return true;
+    if (!result) {
+        setProgress(text, now);
+        if (sheet.text?.id === id) {
+            sheet.drawActions();
+            sheet.drawMessage();
+        } else list.drawWords(text);
+        return true;
+    }
+    const { state } = result;
+    if (state === 'borrado') {
+        await desk.remove(id);
+        if (sheet.text?.id === id) location.hash = '';
+        notice('El borrador se ha borrado.');
+        drawList();
+        return false;
+    }
+    text.result = result;
+    text.stored = ['guardado', 'retirado'].includes(state) || (text.stored && state !== 'publicado');
+    if (!drafts && ['guardado', 'retirado'].includes(state)) Object.assign(text, { live: false, base: sent.fields });
+    if (state === 'publicado') text.live = true;
+    if (state === 'retirado') text.live = false;
+    desk.put(text);
+    tell(text);
+    return false;
+}
+
+// Says how it ended wherever he is: on the sheet, in the list or in another tab.
+let news = '';
+let tabName = '';
+function tell(text) {
+    const words = describe(text, 'list');
+    if (sheet.text?.id === text.id) {
         sheet.drawActions();
         sheet.drawMessage();
+        sheet.focusEnd();
+    } else if (['', news].includes(find('.desk-notice').textContent)) {
+        news = `${titleOf(KINDS[text.kind], text.fields)}: ${words}`;
+        find('.desk-notice').textContent = news;
     }
-    return !text.result && desk.entries.has(id);
+    if (!document.hidden) return;
+    tabName ||= document.title;
+    document.title = words;
 }
 
 find('.desk-publish').addEventListener('click', () => send('publish'));
@@ -255,8 +300,13 @@ document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
         hiddenAt = Date.now();
         if (sheet.text) desk.save(sheet.text.id);
-    } else if (sheet.text) catchUp(sheet.text.id);
-    else if (Date.now() - hiddenAt > STALE) location.reload();
+        return;
+    }
+    const hasNews = Boolean(tabName);
+    if (hasNews) document.title = tabName;
+    tabName = '';
+    if (sheet.text) catchUp(sheet.text.id);
+    else if (!hasNews && Date.now() - hiddenAt > STALE) location.reload();
 });
 window.addEventListener('beforeunload', event => { if (photos.busy()) event.preventDefault(); });
 window.addEventListener('hashchange', route);
@@ -266,7 +316,7 @@ const problem = await desk.load();
 notice(!problem ? '' : problem.status ? `Lo que escribas solo se guardará en este dispositivo. ${SUPPORT}` : 'No hay conexión. Solo ves lo guardado en este dispositivo.');
 for (const [id, { text }] of desk.entries) {
     // This page was made after the text was sent, and its list has the post: the draft is no longer needed.
-    if (lifeOf(text) === 'published' && built >= text.sent.at && postOf(text)?.issue === text.issue) desk.remove(id).then(drawList, () => {});
+    if (isAsPublished(text) && text.result && built >= text.sent.at && postOf(text)?.issue === text.issue) desk.remove(id).then(drawList, () => {});
     else watch(id);
 }
 // The text he asks for first: its photos go before the covers of the list.

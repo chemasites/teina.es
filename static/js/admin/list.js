@@ -1,7 +1,8 @@
 // His drafts and the posts of the site, as two lists.
-import { all, element, find, fresh } from './dom.js';
+import { all, checkMark, element, find, fresh } from './dom.js';
 import { KINDS } from './kinds.js';
-import { describe, isSame, isWaiting, lifeOf, posts } from './states.js';
+import { stepsOf } from './progress.js';
+import { STATES, describe, isSame, isWaiting, lifeOf, posts } from './states.js';
 import { photosOf, titleOf } from './texts.js';
 
 const when = date => new Date(date).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
@@ -12,11 +13,22 @@ export function openList({ desk, photos }) {
     const texts = () => Array.from(desk.entries.values(), ({ text }) => text).filter(({ kind }) => KINDS[kind]);
     const workingCopy = post => texts().find(text => isSame(text, post));
 
+    // What it says under its title, and the mark beside it.
+    function fillWords(row, text) {
+        const state = lifeOf(text);
+        const { tone } = STATES[state];
+        const steps = stepsOf(text, state);
+        row.dataset.state = tone === 'wait' ? 'waiting' : ['rejected', 'failed'].includes(state) ? 'failed' : '';
+        const line = row.querySelector('p');
+        const words = `${KINDS[text.kind].name} · ${describe(text, 'list')} ${steps ? `Paso ${steps.at + 1} de ${steps.names.length}: ${steps.names[steps.at].toLowerCase()}.` : isWaiting(state) || !text.changed ? '' : `Editado el ${when(text.changed)}.`}`;
+        if (line.textContent === words) return;
+        line.textContent = words;
+        if (tone === 'done') line.prepend(checkMark());
+    }
+
     function rowOf(text) {
         const row = element('li');
-        const state = lifeOf(text);
-        if (isWaiting(state)) row.dataset.state = 'waiting';
-        else if (['rejected', 'failed'].includes(state)) row.dataset.state = 'failed';
+        row.dataset.id = text.id;
         const [cover] = photosOf(text);
         if (cover) {
             const image = element('img');
@@ -29,8 +41,9 @@ export function openList({ desk, photos }) {
         const title = element('h3');
         title.append(link);
         const words = element('div', 'desk-row');
-        words.append(title, element('p', '', `${KINDS[text.kind].name} · ${describe(text, 'list')} ${isWaiting(state) || !text.changed ? '' : `Editado el ${when(text.changed)}.`}`));
+        words.append(title, element('p'));
         row.append(words);
+        fillWords(row, text);
         if (text.result?.link) {
             const view = element('a', '', 'Ver');
             view.href = fresh(text.result.link);
@@ -48,7 +61,11 @@ export function openList({ desk, photos }) {
         const drafts = texts().sort((a, b) => b.changed.localeCompare(a.changed));
         find('.desk-open').replaceChildren(...drafts.map(rowOf));
         find('.desk-empty').hidden = drafts.length > 0;
-        posts.forEach(post => { post.row.hidden = lifeOf(workingCopy(post) ?? {}) === 'withdrawn'; });
+        posts.forEach(post => {
+            const text = workingCopy(post) ?? {};
+            const state = lifeOf(text);
+            post.row.hidden = state === 'withdrawn' || (state === 'unseen' && !text.live);
+        });
     }
 
     find('#desk-find').addEventListener('input', ({ target }) => {
@@ -69,5 +86,13 @@ export function openList({ desk, photos }) {
         if (link) link.href = fresh(link.href.replace(/\?.*/, ''));
     });
 
-    return { draw, workingCopy };
+    return {
+        draw,
+        // The rest of the row stays, and the focus with it.
+        drawWords(text) {
+            const row = all('.desk-open li').find(({ dataset }) => dataset.id === text.id);
+            if (row) fillWords(row, text);
+        },
+        workingCopy,
+    };
 }

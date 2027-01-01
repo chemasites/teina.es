@@ -21,7 +21,7 @@ There is no way to choose one: anyone can download the sealed page and try the p
 
 ## Tokens
 
-1. Run `node .github/scripts/author-access.js links`. Open each link, choose "Only select repositories", tick the repository that the link is for and press "Generate token".
+1. Run `node .github/scripts/author-access.js links`. Open each link, choose "Only select repositories", tick the repository that the link is for and press "Generate token", and again in the window that asks to confirm.
 2. Copy the token and run `node .github/scripts/author-access.js token drafts`, or `token issues` for the other. The script refuses a token that cannot do its job or can do more. If it is right, the script stores it and empties the clipboard.
 3. With both stored, run `node .github/scripts/author-access.js deploy`.
 4. Delete the old ones at https://github.com/settings/personal-access-tokens. The new ones have the date in their name.
@@ -29,9 +29,18 @@ There is no way to choose one: anyone can download the sealed page and try the p
 
 The user creates the tokens. If they ask you to do it in their browser, take no screenshot and read nothing after the last click, because the page shows the token. Press only the copy button. A password or fingerprint prompt is for the user.
 
+## Move the drafts to another repository
+
+1. Look for texts in `textos/` of the old one. If there are any, ask the client to publish or delete them first: a text names its photos by the address of the old repository.
+2. On a branch, change `drafts_repository` in `config.toml`. Then `node .github/scripts/author-access.js prepare` makes the new one, private. Run the checks.
+3. On that branch, make and store its token: steps 1 and 2 of Tokens. If a deploy reads something else with the old token, give that its own token before this one.
+4. Merge the branch to `main` and push at once, because only `main` is deployed. Until the deploy ends, the page on the web still writes in the old repository.
+5. Enter in the live page, write a draft until it says "Guardado", see it in the new repository and delete it. A page that was open from before must be loaded again.
+6. Last, delete the old token, and the old repository or its `fotos/` if nothing else uses them. Ask first, because it cannot be undone.
+
 ## Someone else had it
 
-1. Delete both tokens at https://github.com/settings/personal-access-tokens. Tell the user that, until step 3, the client's page saves only in his browser and the site cannot be deployed.
+1. Delete both tokens at https://github.com/settings/personal-access-tokens. Tell the user that, until step 3, the client's page saves only in his browser and he cannot publish.
 2. Follow steps 1 and 2 of Tokens.
 3. Follow Password. Its deploy also publishes the new tokens.
 4. Look for what the client did not do: `gh issue list --state all --limit 30`, `git log --since=<date> -- content`, and the texts in the drafts repository. Ask before undoing anything.
