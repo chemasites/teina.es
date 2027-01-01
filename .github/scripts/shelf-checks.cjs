@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { startDemo } = require('./author-demo.cjs');
-const { closeBrowser, openBrowser, overflows, runChecks } = require('./browser-tools.cjs');
+const { closeBrowser, openBrowser, overflows, pick, runChecks } = require('./browser-tools.cjs');
 
 runChecks(async () => {
   const demo = await startDemo({ delay: 50, fixture: true, shelf: true });
@@ -53,7 +53,7 @@ runChecks(async () => {
     await desktop.field('city').fill('Yecla');
     await desktop.page.locator('.desk-store').click();
     await desktop.says('Para guardarlo falta la fecha');
-    await desktop.field('date').fill('2030-05-06');
+    await pick(desktop.field('date'), '2030-05-06');
     await desktop.page.locator('.desk-store').click();
     await desktop.says('Guardando el borrador');
     await demo.settled();
@@ -67,8 +67,8 @@ runChecks(async () => {
     assert.equal(await phone.page.locator('.desk-store').isDisabled(), true, 'there is nothing new to save');
     await phone.page.locator('.desk-publish').click();
     await phone.says('Para publicar falta el acceso');
-    await phone.field('access').selectOption('Público');
-    await phone.field('time').fill('21:30');
+    await pick(phone.field('access'), 'Público');
+    await pick(phone.field('time'), '21:30');
     await phone.page.locator('.desk-store').click();
     await demo.settled();
     await phone.says('Guardado como borrador.');
@@ -102,7 +102,7 @@ runChecks(async () => {
     // Two devices change one draft: both versions stay, and saving one does not write over the other.
     await desktop.visit('#crear-concierto');
     await desktop.field('city').fill('Yecla');
-    await desktop.field('date').fill('2030-05-06');
+    await pick(desktop.field('date'), '2030-05-06');
     await desktop.page.locator('.desk-store').click();
     await demo.settled();
     await desktop.says('Guardado como borrador.');
@@ -138,11 +138,11 @@ runChecks(async () => {
 
     // One publishes it while the other has changes: he is told before he writes over it.
     await phone.openDraft();
-    await phone.field('access').selectOption('Público');
+    await pick(phone.field('access'), 'Público');
     await desktop.field('region').fill('Murcia');
     await phone.page.locator('.desk-publish').click();
     await phone.says('Publicado.');
-    await desktop.field('access').selectOption('Privado');
+    await pick(desktop.field('access'), 'Privado');
     await desktop.page.locator('.desk-publish').click();
     await desktop.says('se ha editado en otro dispositivo');
     assert.match(fs.readFileSync(path.join(folder, saved()[0]), 'utf8'), /^access = "Público"$/m);

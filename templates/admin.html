@@ -4,7 +4,7 @@
 
 {% block head %}
 <link rel="preconnect" href="https://api.github.com" crossorigin>
-{% set modules = ["admin/desk", "admin/dom", "admin/editor", "admin/github", "admin/kinds", "admin/list", "admin/markdown", "admin/photos", "admin/sheet", "admin/shelf", "admin/states", "admin/texts", "vendor/prosemirror"] %}
+{% set modules = ["admin/desk", "admin/dom", "admin/editor", "admin/github", "admin/kinds", "admin/list", "admin/markdown", "admin/photos", "admin/pickers", "admin/sheet", "admin/shelf", "admin/states", "admin/texts", "vendor/prosemirror"] %}
 {# What each `import` loads: the file of this version, never one that the browser kept from another. #}
 <script type="importmap">
 {
@@ -104,8 +104,8 @@
                 <p class="desk-card-name"></p>
                 <header class="article-header">
                     <div class="post-meta">
-                        <label class="desk-fact desk-fact-category category"><span></span><select data-field="category"></select></label>
-                        <label class="desk-fact desk-fact-date date"><span></span><b></b><input type="date" data-field="date"></label>
+                        <div class="desk-fact category"><desk-choice data-field="category"></desk-choice></div>
+                        <div class="desk-fact date"><desk-date data-field="date"></desk-date></div>
                     </div>
                     <h1><textarea class="desk-title" data-field="title" rows="1"></textarea></h1>
                     <p class="article-excerpt"><textarea class="desk-excerpt" data-field="description" rows="1"></textarea></p>

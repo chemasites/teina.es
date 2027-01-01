@@ -2,24 +2,33 @@
 import { all, element, find, fresh, page, pictures } from './dom.js';
 import { createEditor } from './editor.js';
 import { KINDS, SUPPORT } from './kinds.js';
+import './pickers.js';
 import { titleOf } from './texts.js';
 import { STATES, describe, isLive, isWaiting, lifeOf, postOf } from './states.js';
 
 const nameOf = ({ called, label }) => called ?? `el ${label.toLowerCase()}`;
-const choices = field => [new Option(`Selecciona ${nameOf(field)}`, ''), ...field.options.map(option => new Option(option))];
+const PICKERS = { choice: 'desk-choice', date: 'desk-date', time: 'desk-time' };
+const askedIn = field => ({ choice: `Selecciona ${nameOf(field)}`, date: 'Elige el día', time: 'Elige la hora' })[field.type];
+// He writes 12,50 and the file says 12.50.
+const shown = (type, value) => (type === 'number' ? value.replace('.', ',') : value);
+const written = ({ dataset, value }) => (dataset.type === 'number' ? value.trim().replace(',', '.') : value);
 
 function control(field) {
-    const { id, label, type, placeholder, required, options, note } = field;
-    const box = element('label');
-    const input = element(options ? 'select' : 'input');
+    const { id, label, type, placeholder, required, note } = field;
+    const picker = PICKERS[type];
+    const box = element(picker ? 'div' : 'label');
+    const input = element(picker ?? 'input');
     input.dataset.field = id;
-    if (options) input.append(...choices(field));
+    input.dataset.type = type;
+    if (picker) input.setup({ ...field, empty: askedIn(field) });
     else {
-        input.type = ['url', 'date', 'time', 'number'].includes(type) ? type : 'text';
-        if (type === 'number') Object.assign(input, { min: '0', step: '0.01' });
+        input.type = type === 'url' ? 'url' : 'text';
+        if (type === 'number') input.inputMode = 'decimal';
         input.placeholder = placeholder ?? '';
     }
-    box.append(element('span', '', `${label}${required ? '' : ' (opcional)'}`), input);
+    const name = element('span', '', `${label}${required ? '' : ' (opcional)'}`);
+    if (picker) name.addEventListener('click', () => input.open());
+    box.append(name, input);
     if (note) box.append(element('small', '', note));
     return box;
 }
@@ -52,18 +61,10 @@ export function openSheet({ desk, photos, sendingState, hasShelf }) {
         open.fields[id] = value;
         open.changed = new Date().toISOString();
         desk.put(open);
-        drawDate();
         drawActions();
     }
 
     // What he sees
-
-    function drawDate() {
-        const { date } = open.fields;
-        find('.desk-fact-date b').textContent = date
-            ? new Date(date).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
-            : '';
-    }
 
     function drawSaved() {
         const { state } = desk.entries.get(open.id) ?? {};
@@ -151,6 +152,14 @@ export function openSheet({ desk, photos, sendingState, hasShelf }) {
         else editor.focus();
     }
 
+    function askAgain({ id, label }) {
+        message(`${label}: escribe solo un número, como 12 o 12,50.`, { tone: 'missing' });
+        preview(false);
+        const input = find(`[data-field="${id}"]`);
+        input.setAttribute('aria-invalid', 'true');
+        input.focus();
+    }
+
     function preview(on) {
         page.classList.toggle('is-preview', on);
         editor.setEditable(!on);
@@ -166,12 +175,17 @@ export function openSheet({ desk, photos, sendingState, hasShelf }) {
         const card = form.some(({ id }) => id === 'content') ? '' : name;
         const asked = Object.fromEntries(form.map(field => [field.id, field]));
         for (const fact of all('.desk-fact')) {
-            const field = asked[fact.querySelector('[data-field]').dataset.field];
+            const input = fact.querySelector('[data-field]');
+            const field = asked[input.dataset.field];
             fact.hidden = !field;
             if (!field) continue;
+            if (field.type in PICKERS) {
+                const day = `${field.label}: ${field.required ? 'elígela' : 'el día que lo publiques'}`;
+                input.setup({ ...field, empty: field.type === 'date' ? day : askedIn(field) });
+                continue;
+            }
             fact.querySelector('span').textContent = field.label;
-            if (field.type === 'date') fact.querySelector('b').dataset.empty = `${field.label}: ${field.required ? 'elígela' : 'el día que lo publiques'}`;
-            if (field.type === 'text') fact.querySelector('input').placeholder = field.placeholder ?? field.label;
+            input.placeholder = field.placeholder ?? field.label;
         }
         for (const id of ['title', 'description']) {
             const line = find(`.desk-sheet [data-field="${id}"]`);
@@ -180,13 +194,12 @@ export function openSheet({ desk, photos, sendingState, hasShelf }) {
             line.placeholder = asked[id].placeholder ?? asked[id].label;
             line.setAttribute('aria-label', asked[id].label);
         }
-        if (asked.category) find('select[data-field="category"]').replaceChildren(...choices(asked.category));
         find('.desk-place').hidden = !asked.location;
         // These are written where the reader will see them. The year shares its line with the place: without one, it is one more field.
         const onSheet = ['title', 'description', 'category', 'date', 'image', 'content', ...(asked.location ? ['location', 'year'] : [])];
         find('.desk-fields').replaceChildren(...form.filter(({ id }) => !onSheet.includes(id)).map(control));
         for (const field of fieldControls()) {
-            field.value = text.fields[field.dataset.field] ?? '';
+            field.value = shown(field.dataset.type, text.fields[field.dataset.field] ?? '');
             field.removeAttribute('aria-invalid');
         }
         find('.desk-sheet').classList.toggle('is-card', Boolean(card));
@@ -205,7 +218,6 @@ export function openSheet({ desk, photos, sendingState, hasShelf }) {
             shownCover = undefined;
             drawCover();
         }
-        drawDate();
         drawSaved();
         drawActions();
         drawMessage();
@@ -220,11 +232,7 @@ export function openSheet({ desk, photos, sendingState, hasShelf }) {
         fit(target);
         target.removeAttribute('aria-invalid');
         if (find('.desk-message').dataset.tone === 'missing' && !all('[aria-invalid]').length) message('');
-        change(id, target.value);
-    });
-    // The date is read as words, so its own control lies under them, unseen.
-    find('.desk-fact-date').addEventListener('click', ({ currentTarget }) => {
-        try { currentTarget.querySelector('input').showPicker(); } catch { /* The browser opens it its own way. */ }
+        change(id, written(target));
     });
     for (const field of all('.desk-title, .desk-excerpt')) {
         field.addEventListener('keydown', event => {
@@ -318,6 +326,7 @@ export function openSheet({ desk, photos, sendingState, hasShelf }) {
             find('.desk-text').hidden = true;
             document.documentElement.classList.remove('is-writing');
         },
+        askAgain,
         askFor,
         drawActions,
         drawMessage,

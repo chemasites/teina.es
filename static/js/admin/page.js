@@ -8,7 +8,7 @@ import { openPhotos } from './photos.js';
 import { openSheet } from './sheet.js';
 import { openShelf } from './shelf.js';
 import { lifeOf, postOf, posts } from './states.js';
-import { DOING, answer, deletionBody, draftNeeds, issueBody, kindOf, missing, photosOf, readPost, titleOf, withdrawalBody } from './texts.js';
+import { DOING, answer, deletionBody, draftNeeds, issueBody, kindOf, missing, photosOf, readPost, titleOf, withdrawalBody, wrongNumber } from './texts.js';
 
 // GitHub takes 65,536 characters in an issue.
 const LONGEST = 65000;
@@ -140,6 +140,11 @@ async function send(action) {
     const left = missing(action === 'draft' ? needed.map(field => ({ ...field, required: true })) : needed, text.fields);
     if (left.length) {
         sheet.askFor(left, action === 'draft' ? 'guardarlo' : undefined);
+        return;
+    }
+    const wrong = needed.length && wrongNumber(form, text.fields);
+    if (wrong) {
+        sheet.askAgain(wrong);
         return;
     }
     sending.set(text.id, { text, action });

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { startDemo } = require('./author-demo.cjs');
-const { closeBrowser, openBrowser, overflows, runChecks } = require('./browser-tools.cjs');
+const { closeBrowser, openBrowser, overflows, pick, runChecks } = require('./browser-tools.cjs');
 
 const PHOTO = path.join(__dirname, 'test/static/images/portada.jpg');
 const shots = process.env.SCREENSHOT_DIR;
@@ -45,6 +45,7 @@ runChecks(async () => {
     await page.fill('[data-field="source"]', 'El Noroeste');
     await page.fill('[data-field="url"]', 'https://example.com/entrevista');
   };
+  const valueOf = field => field.value;
   const picture = (page, name) => shots && page.screenshot({ path: path.join(shots, `${name}.png`) });
   async function check(name, run) {
     const from = Date.now();
@@ -86,13 +87,8 @@ runChecks(async () => {
       assert.equal(await body(desktop).locator('a[href="https://example.com/"]').textContent(), 'Primer');
       assert.equal(await desktop.locator('[data-run="link"]').getAttribute('aria-expanded'), 'false');
       const category = desktop.locator('[data-field="category"]');
-      if (await desktop.evaluate(() => CSS.supports('appearance', 'base-select'))) {
-        await category.click();
-        await desktop.locator('option', { hasText: 'Oficio' }).click();
-      } else {
-        await category.selectOption('Oficio');
-      }
-      assert.equal(await category.inputValue(), 'Oficio');
+      await pick(category, 'Oficio');
+      assert.equal(await category.evaluate(valueOf), 'Oficio');
       await desktop.locator('.desk-cover .article-hero img').evaluate(image => image.decode());
       await saved(desktop);
       await picture(desktop, 'write');
@@ -176,12 +172,16 @@ runChecks(async () => {
       assert.equal(await desktop.locator('.desk-title').isVisible(), false);
       await field('city').fill('Yecla');
       await field('venue').fill('Teatro Concha');
-      await field('access').selectOption('Público');
-      await field('time').fill('21:30');
-      await field('price').fill('12.5');
+      await pick(field('access'), 'Público');
+      await pick(field('time'), '21:30');
+      await field('price').fill('12,5 €');
       await desktop.locator('.desk-publish').click();
       await says(desktop, 'Para publicar falta la fecha');
-      await desktop.locator('.desk-sheet [data-field="date"]').fill('2030-05-06');
+      await pick(desktop.locator('.desk-sheet [data-field="date"]'), '2030-05-06');
+      await desktop.locator('.desk-publish').click();
+      await says(desktop, 'escribe solo un número, como 12 o 12,50');
+      await field('price').fill('12,5');
+      fs.writeFileSync(path.join(demo.work, 'content/conciertos/a-mano.md'), '+++\ntitle = "Jumilla"\ndate = 2024-05-06T10:00:00Z\n[extra]\ncity = "Jumilla"\naccess = "Público"\ntime = "21:37"\nprice = "7.25"\n+++\n');
       await saved(desktop);
       await desktop.locator('.desk-publish').click();
       await demo.settled();
@@ -191,7 +191,7 @@ runChecks(async () => {
       assert.match(read(), /^time = "21:30"$/m);
       assert.match(read(), /^price = "12\.5"$/m);
       await field('venue').fill('');
-      await field('time').fill('');
+      await pick(field('time'), '');
       await saved(desktop);
       await desktop.locator('.desk-publish').click();
       await demo.settled();
@@ -206,6 +206,62 @@ runChecks(async () => {
       await demo.settled();
       await says(desktop, 'Ya no está en la web.');
       assert.equal((await page('yecla-teatro-concha'))[0], 404);
+      await confirm(desktop, '.desk-discard', 'Sí, borrar');
+      await desktop.locator('.desk-home').waitFor();
+    });
+
+    await check('chooses in the lists, the calendar and the clock without a mouse', async () => {
+      const keys = async (...names) => { for (const name of names) await desktop.keyboard.press(name); };
+      const value = id => desktop.locator(`.desk-sheet [data-field="${id}"]`).evaluate(valueOf);
+      const focus = id => desktop.locator(`.desk-sheet [data-field="${id}"] .pick-button`).focus();
+      const open = () => desktop.locator('.pick-panel:visible').count();
+      await visit(desktop, '#crear-concierto');
+      await focus('access');
+      await keys('Enter', 'ArrowDown', 'ArrowUp', 'End', 'Enter');
+      assert.equal(await value('access'), 'Privado');
+      await keys('p', 'Enter');
+      assert.equal(await value('access'), 'Público', 'a letter goes to the next one that starts with it');
+      await keys('ArrowDown', 'Home', 'Escape');
+      assert.equal(await value('access'), 'Público', 'leaving changes nothing');
+      await pick(desktop.locator('.desk-sheet [data-field="date"]'), '2031-01-31');
+      await focus('date');
+      await keys('Enter', 'PageDown', 'Enter');
+      assert.equal(await value('date'), '2031-02-28', 'a month later stays in the month');
+      await keys('Enter', 'Shift+PageDown', 'Home', 'ArrowLeft', 'ArrowDown', 'Enter');
+      assert.equal(await value('date'), '2032-02-29');
+      await focus('time');
+      await keys('Enter', 'ArrowDown', 'ArrowRight', 'Enter', 'Tab', 'End', 'Space');
+      assert.equal(await value('time'), '19:55');
+      await keys('Enter', 'Tab', 'Tab', 'Tab', 'Tab');
+      assert.equal(await open(), 0, 'it closes when the focus leaves it');
+      await focus('date');
+      await keys('Enter');
+      assert.equal(await open(), 1);
+      await desktop.locator('.desk-card-name').click();
+      assert.equal(await open(), 0, 'a press outside closes it');
+      await confirm(desktop, '.desk-discard', 'Sí, borrar');
+      await desktop.locator('.desk-home').waitFor();
+    });
+
+    await check('opens what the controls would not write, and leaves it as it is', async () => {
+      const field = id => desktop.locator(`.desk-sheet [data-field="${id}"]`);
+      const shows = (id, words) => field(id).locator('.pick-button').textContent().then(text => assert.equal(text, words));
+      await visit(desktop, '#conciertos-a-mano');
+      await field('price').waitFor();
+      await shows('date', '6 de mayo de 2024');
+      await shows('time', '21:37');
+      assert.equal(await field('price').inputValue(), '7,25');
+      await field('date').locator('.pick-button').click();
+      assert.equal(await field('date').locator('[aria-selected="true"]').getAttribute('data-day'), '2024-05-06');
+      await desktop.keyboard.press('Escape');
+      await field('time').locator('.pick-button').click();
+      await field('time').getByText('Listo').click();
+      assert.equal(await desktop.locator('.desk-discard').isVisible(), false, 'looking is not changing');
+      await desktop.locator('.desk-fields span', { hasText: 'Hora' }).click();
+      await field('time').getByText('20', { exact: true }).first().click();
+      await shows('time', '20:37');
+      await field('time').getByText('Quitar').click();
+      await shows('time', 'Elige la hora');
       await confirm(desktop, '.desk-discard', 'Sí, borrar');
       await desktop.locator('.desk-home').waitFor();
     });
@@ -322,7 +378,7 @@ runChecks(async () => {
       await desktop.waitForFunction(() => document.querySelector('.desk-title').value === '');
       assert.equal(await desktop.locator('.desk-cover .article-hero').isVisible(), false, 'the cover of the other text stays behind');
       assert.equal((await body(desktop).textContent()).trim(), '');
-      for (const field of await desktop.locator('.desk-sheet [data-field]').all()) assert.equal(await field.inputValue(), '');
+      for (const field of await desktop.locator('.desk-sheet [data-field]').all()) assert.equal(await field.evaluate(valueOf), '');
     });
 
     await check('keeps a photo in the text he adds it to, however soon he leaves', async () => {
