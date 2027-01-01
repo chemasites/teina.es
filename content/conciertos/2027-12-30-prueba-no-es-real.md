@@ -2,6 +2,7 @@
 title = "PRUEBA, No es real"
 description = "PRUEBA, No es real"
 date = 2027-12-30
+draft = true
 
 [extra]
 source_issue = 12
