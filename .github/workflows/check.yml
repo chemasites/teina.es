@@ -11,6 +11,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4.2.2
         with:
@@ -24,12 +25,14 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: .github/scripts/package-lock.json
-      - run: npm ci && npx playwright install --with-deps chromium
+      - run: npm ci
         working-directory: .github/scripts
       # The long checks prove the core. A change of the site's own files does not need them.
       - env:
           # A pull request is checked as a merge, whose first parent is main. A push may bring several commits.
           FOLIO_BASE: ${{ github.event_name == 'pull_request' && 'HEAD~1' || github.event.before }}
+          # The machine of GitHub brings it, so there is no browser to install.
+          BROWSER_EXECUTABLE: /usr/bin/google-chrome
         run: |
           # After a forced push, the commit from before is not here.
           git cat-file -e "$FOLIO_BASE" 2>/dev/null || export FOLIO_BASE=HEAD~1

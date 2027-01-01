@@ -16,6 +16,7 @@ const SITE = setting('repository');
 const [DRAFTS, BRANCH = 'main'] = setting('drafts_repository')?.split('#') ?? [];
 const NAME = new URL(setting('base_url')).hostname;
 const PAGE = `${setting('base_url')}/admin/`;
+const SEALED = /data-sealed/;
 
 // `may` and `mayNot` are empty writes. They change nothing: GitHub answers 422 to a token that can write there.
 const TOKENS = {
@@ -60,10 +61,18 @@ async function deploy({ gh, wait, say }) {
   throw new Error('The deploy has not ended after ten minutes. Look at it in GitHub Actions.');
 }
 
+const storedIn = ({ gh }) => JSON.parse(gh(['secret', 'list', '--repo', SITE, '--json', 'name,updatedAt']));
+
 async function changePassword(password, tools) {
+  // Without its keys the page is not published, so no password would open it.
+  const stored = storedIn(tools).map(({ name }) => name);
+  const lacks = Object.entries(TOKENS).filter(([, { secret }]) => !stored.includes(secret)).map(([kind]) => `\`token ${kind}\``);
+  if (lacks.length) throw new Error(`The password comes last, and nothing has changed. First run \`links\`, and then ${lacks.join(' and ')}.`);
   tools.gh(['secret', 'set', 'AUTHOR_PASSWORD', '--repo', SITE], password);
   await deploy(tools);
-  if (!openPage(await tools.read(PAGE), password)) throw new Error('The page on the web does not open with the new password. Run the deploy again.');
+  const page = await tools.read(PAGE);
+  if (!SEALED.test(page)) throw new Error(`There is no page at ${PAGE}. Look at the last deploy, and then run \`password\` again.`);
+  if (!openPage(page, password)) throw new Error('The page on the web does not open with the new password. Run the deploy again.');
   tools.say('Done: the page on the web opens with the new password, and no longer with the old one.');
 }
 
@@ -72,7 +81,7 @@ function look({ gh }) {
   const [owner, name] = DRAFTS?.split('/') ?? [];
   const repository = DRAFTS && JSON.parse(gh(['repo', 'list', owner, '--limit', '1000', '--json', 'name,visibility,defaultBranchRef'])).find(one => one.name === name);
   const authors = JSON.parse(gh(['variable', 'list', '--repo', SITE, '--json', 'name,value'])).find(one => one.name === 'FOLIO_AUTHORS')?.value;
-  const secrets = JSON.parse(gh(['secret', 'list', '--repo', SITE, '--json', 'name,updatedAt']));
+  const secrets = storedIn({ gh });
   return { repository, authors, secrets };
 }
 
@@ -172,7 +181,7 @@ const commands = {
   },
   async deploy() {
     await deploy(tools);
-    if (!/data-sealed/.test(await tools.read(PAGE))) throw new Error('The page is not on the web: a secret is missing: run `status`.');
+    if (!SEALED.test(await tools.read(PAGE))) throw new Error('The page is not on the web: a secret is missing: run `status`.');
     console.log('Done: the page is on the web with what is stored now.');
   },
 };
