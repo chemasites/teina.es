@@ -786,10 +786,6 @@ h2:hover .anchor-link,
     border-top: var(--rule);
 }
 
-.next-dates-empty {
-    padding-top: 1rem;
-}
-
 .date-row {
     display: grid;
     grid-template-columns: 5.5rem 9rem minmax(0, 1fr) auto;

@@ -284,7 +284,12 @@
             });
             items.forEach(el => { if (!fresh.includes(el)) el.remove(); });
             fresh.forEach((el, place) => { el.hidden = place >= keep; });
-            if (fresh.length === 0) strip.querySelector('[data-empty]')?.removeAttribute('hidden');
+            strip.hidden = fresh.length === 0;
+            const played = document.querySelector('[data-played]');
+            if (!played) return;
+            played.hidden = fresh.length > 0;
+            const past = [...played.querySelectorAll('[data-date]')].filter(el => new Date(`${el.dataset.date}T00:00`) < today);
+            played.querySelectorAll('[data-date]').forEach(el => { el.hidden = !past.slice(0, Number(played.dataset.played)).includes(el); });
         });
 
         // Lightbox with arrow key navigation and back button support
