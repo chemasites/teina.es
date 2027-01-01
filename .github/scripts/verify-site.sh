@@ -69,5 +69,10 @@ if $browser; then
   pids=''
   [ -z "$failed" ] || { echo "Failed:$failed" >&2; exit 1; }
 fi
+# What only this site has to check. It gets the built folder, and --browser when a browser may open.
+if [ -e scripts/site-checks.sh ]; then
+  step "The checks of this site"
+  if $browser; then scripts/site-checks.sh "$tmp/public" --browser; else scripts/site-checks.sh "$tmp/public"; fi
+fi
 node "$scripts/check-example.js" --warn
 echo "All checks passed"
