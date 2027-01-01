@@ -57,6 +57,9 @@ export const draftNeeds = ({ fields, title_from: titleFrom = ['title'] }) => fie
 
 export const missing = (form, fields) => form.filter(({ id, required }) => required && !String(fields[id] ?? '').trim());
 
+// The browser lets him type anything in a number. content-creator.js admits the same.
+export const wrongNumber = (form, fields) => form.find(({ id, type }) => type === 'number' && fields[id] && !/^\d+(\.\d{1,2})?$/.test(fields[id]));
+
 // After this long without an answer he can publish again: the answer may be lost.
 const SLOW = 15 * 60 * 1000;
 

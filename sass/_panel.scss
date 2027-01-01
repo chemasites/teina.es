@@ -1,5 +1,6 @@
 // The page where the author writes, and its door. Part of the core: `folio.mjs update` replaces it. It takes the look of the
 // site from the custom properties of style.scss, and the look of a post from the classes that page.html uses.
+// Each rule is for a phone first. `roomy` adds what fits in most phones, and `wide` what fits in a tablet or a computer.
 
 %panel-label {
     font-family: var(--font-text, system-ui, sans-serif);
@@ -13,6 +14,33 @@
     font-family: var(--font-small, ui-monospace, monospace);
     font-size: 0.8125rem;
     letter-spacing: 0;
+}
+
+@mixin roomy {
+    @media (min-width: 368px) { @content; }
+}
+
+@mixin wide {
+    @media (min-width: 700px) { @content; }
+}
+
+// An arrow that looks down, drawn and not written: each font has its own, or none.
+@mixin chevron {
+    content: '';
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border: solid;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-25%) rotate(45deg);
+}
+
+@mixin visually-shown {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
 }
 
 @mixin visually-hidden {
@@ -163,6 +191,11 @@
         outline: 2px solid var(--color-accent);
         outline-offset: 1px;
     }
+
+    &[aria-invalid='true'] {
+        border-color: var(--color-accent);
+        box-shadow: inset 0 0 0 1px var(--color-accent);
+    }
 }
 
 %desk-written {
@@ -224,19 +257,30 @@
     padding-bottom: 0;
 }
 
+// The drafts must show without scrolling on a phone.
 .desk-new {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-    gap: 0 2rem;
-    margin-top: 2.5rem;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 1.25rem;
+    margin-top: 1.75rem;
+
+    @include wide {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+        gap: 0 2rem;
+        margin-top: 2.5rem;
+    }
 
     a {
         position: relative;
         display: flex;
         flex-direction: column;
         gap: 0.35rem;
-        padding: 1rem 2.25rem 1.25rem 0;
+        padding: 0.8rem 1.6rem 0.8rem 0;
         border-top: 1px solid var(--color-primary);
+
+        @include wide {
+            padding: 1rem 2.25rem 1.25rem 0;
+        }
 
         &::after {
             content: '+';
@@ -257,14 +301,23 @@
 
     strong {
         font-family: var(--font-title, Georgia, serif);
-        font-size: 1.5rem;
+        font-size: 1.1875rem;
         font-weight: 400;
         line-height: 1.2;
+
+        @include wide {
+            font-size: 1.5rem;
+        }
     }
 
     span {
+        display: none;
         font-size: 0.9375rem;
         color: var(--color-text-light);
+
+        @include wide {
+            display: block;
+        }
     }
 }
 
@@ -284,6 +337,7 @@
 .desk-list {
     li {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 0 1.25rem;
         min-height: 4rem;
@@ -292,6 +346,10 @@
 
         &:last-child {
             border-bottom: 1px solid var(--color-border);
+        }
+
+        @include wide {
+            flex-wrap: nowrap;
         }
     }
 
@@ -320,6 +378,14 @@
         min-width: 44px;
     }
 
+    &.desk-open li > a[aria-hidden] {
+        display: none;
+
+        @include wide {
+            display: inline-flex;
+        }
+    }
+
     [data-state='waiting'] p::before {
         content: '';
         display: inline-block;
@@ -344,6 +410,21 @@
 .desk-row {
     flex: 1;
     min-width: 0;
+
+    .desk-web & {
+        flex-basis: 100%;
+    }
+
+    .desk-web .desk-thumb + & {
+        flex-basis: calc(100% - 7rem);
+    }
+
+    .desk-web &,
+    .desk-web .desk-thumb + & {
+        @include wide {
+            flex-basis: 0%;
+        }
+    }
 }
 
 .desk-find {
@@ -361,6 +442,21 @@
         min-height: 44px;
         padding: 0.5rem 0;
         border-bottom-style: solid;
+        appearance: none;
+
+        &::-webkit-search-decoration {
+            appearance: none;
+        }
+
+        &::-webkit-search-cancel-button {
+            width: 1rem;
+            height: 1rem;
+            background:
+                linear-gradient(45deg, transparent 46%, var(--color-text) 46% 54%, transparent 54%),
+                linear-gradient(-45deg, transparent 46%, var(--color-text) 46% 54%, transparent 54%);
+            appearance: none;
+            cursor: pointer;
+        }
     }
 }
 
@@ -372,11 +468,24 @@
 }
 
 .desk-web summary {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
     padding: 1rem 0;
     font-family: var(--font-title, Georgia, serif);
     font-size: 1.375rem;
     border-top: 1px solid var(--color-border);
     cursor: pointer;
+
+    &::-webkit-details-marker {
+        display: none;
+    }
+
+    &::after {
+        @include chevron;
+        margin: 0 0.35rem 0 auto;
+        color: var(--color-text-light);
+    }
 
     span {
         @extend %panel-mono;
@@ -384,29 +493,45 @@
     }
 }
 
+.desk-web [open] > summary::after {
+    transform: translateY(25%) rotate(225deg);
+}
+
 .desk-bar {
     position: sticky;
-    top: var(--header-height, 80px);
+    top: 0;
     z-index: 5;
     background: var(--color-bg);
     border-bottom: 1px solid var(--color-border);
+
+    @include wide {
+        top: var(--header-height, 80px);
+    }
 
     .container {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0 0.75rem;
+        gap: 0 0.5rem;
         min-height: 3.5rem;
+
+        @include wide {
+            gap: 0 0.75rem;
+        }
     }
 
     .btn {
         justify-content: center;
         gap: 0;
         min-height: 44px;
-        padding: 0 1.25rem;
+        padding: 0 0.8rem;
         font: inherit;
         font-weight: 500;
         white-space: nowrap;
+
+        @include wide {
+            padding: 0 1.25rem;
+        }
 
         &:disabled {
             opacity: 0.5;
@@ -415,22 +540,98 @@
     }
 }
 
+.desk-publish span {
+    display: none;
+
+    @include wide {
+        display: inline;
+    }
+}
+
 .desk-back {
     @extend %desk-plain-button;
+    justify-content: center;
+    min-width: 44px;
+    margin-right: auto;
+    margin-left: -0.6rem;
     white-space: nowrap;
 
     &::before {
         content: '←';
-        margin-right: 0.4rem;
+        font-size: 1.375rem;
+    }
+
+    span {
+        @include visually-hidden;
+    }
+
+    @include roomy {
+        margin-right: 0;
+    }
+
+    .is-preview &,
+    .container:has(.desk-store:not([hidden])) & {
+        margin-right: auto;
+    }
+
+    @include wide {
+        &,
+        .is-preview &,
+        .container:has(.desk-store:not([hidden])) & {
+            justify-content: normal;
+            min-width: 0;
+            margin-right: 0;
+            margin-left: 0;
+        }
+
+        &::before {
+            margin-right: 0.4rem;
+            font-size: inherit;
+        }
+
+        span {
+            @include visually-shown;
+        }
     }
 }
 
+// Under the buttons, unless it is short and fits between them.
 .desk-saved {
     @extend %panel-mono;
-    flex: 1;
+    flex: 1 1 100%;
+    order: 5;
     min-width: 0;
     margin: 0;
+    padding-bottom: 0.5rem;
     color: var(--color-text-light);
+
+    &:empty {
+        display: none;
+    }
+
+    @include roomy {
+        .desk:not(.is-preview) .container:not(:has(.desk-store:not([hidden]))) &:is([data-state='saved'], [data-state='waiting'], [data-state='']) {
+            display: block;
+            flex-basis: 0%;
+            order: 0;
+            padding-bottom: 0;
+        }
+    }
+
+    .container:has(.desk-store:not([hidden])) & {
+        padding: 0.25rem 0 0;
+    }
+
+    @include wide {
+        &,
+        &:empty,
+        .container:has(.desk-store:not([hidden])) & {
+            display: block;
+            flex-basis: 0%;
+            order: 0;
+            padding: 0;
+        }
+    }
 }
 
 .desk-preview,
@@ -442,14 +643,27 @@
     @extend %desk-button;
 }
 
+.desk-preview {
+    padding: 0 0.6rem;
+
+    @include wide {
+        padding: 0 0.9rem;
+    }
+}
+
 .desk-message {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem 1.5rem;
-    padding: 0.75rem max(2rem, (100% - var(--width, 1200px)) / 2);
+    padding: 0.75rem 1rem;
     background: var(--color-bg-light);
     border-top: 1px solid var(--color-accent);
+
+    @include wide {
+        padding-right: max(2rem, (100% - var(--width, 1200px)) / 2);
+        padding-left: max(2rem, (100% - var(--width, 1200px)) / 2);
+    }
 
     p {
         flex: 1 1 16rem;
@@ -505,132 +719,26 @@
         @include visually-hidden;
     }
 
-    select,
+    .pick-button,
     input {
         @extend %desk-written;
         min-height: 44px;
         padding: 0.35rem 0;
     }
 
-    select {
+    .pick-button {
         max-width: 100%;
-        padding-right: 1.4rem;
         text-transform: inherit;
-        appearance: none;
-        cursor: pointer;
-    }
-}
 
-.desk-fact-category::after {
-    content: '▾';
-    position: absolute;
-    right: 0.2rem;
-    pointer-events: none;
-}
-
-// The browser's own list, drawn like the rest of the site. A browser that cannot do it shows the one of the system.
-@supports (appearance: base-select) {
-    .desk-fact select {
-        display: inline-flex;
-        align-items: center;
-        field-sizing: content;
-
-        &,
-        &::picker(select) {
-            appearance: base-select;
-        }
-
-        &::picker-icon {
-            display: none;
-        }
-
-        &:open {
-            border-bottom-style: solid;
-            outline: none;
-        }
-
-        &::picker(select) {
-            min-width: max(anchor-size(width), 14rem);
-            margin-top: 0.5rem;
-            padding: 0;
-            background: var(--color-bg);
-            border: 1px solid var(--color-text);
-            border-radius: 0;
-            box-shadow: 0 4px 20px var(--color-shadow);
-        }
-
-        option {
-            display: flex;
-            justify-content: space-between;
-            gap: 1.5rem;
-            min-height: 44px;
-            padding: 0 1rem;
-            color: var(--color-text);
-            border-radius: 0;
-
-            & + option {
-                border-top: 1px solid var(--color-border);
-            }
-
-            &:hover,
-            &:focus-visible {
-                background: var(--color-bg-light);
-            }
-
-            &:focus-visible {
-                outline: 2px solid var(--color-accent);
-                outline-offset: -2px;
-            }
-
-            &:checked {
-                color: var(--color-accent);
-            }
-
-            &::checkmark {
-                order: 1;
-            }
-
-            // What the closed control says until he chooses.
-            &[value=''] {
-                display: none;
-            }
-
-            &[value=''] + option {
-                border-top: 0;
-            }
+        &:not([aria-invalid='true']) {
+            text-decoration: underline dashed 1px var(--color-text-light);
+            text-underline-offset: 0.4em;
+            border-bottom-color: transparent;
         }
     }
 
-    .desk-fact-category:has(select:open)::after {
-        transform: rotate(180deg);
-    }
-}
-
-.desk-fact-date {
-    cursor: pointer;
-
-    b {
-        padding: 0.35rem 0;
-        font-weight: 400;
-        border-bottom: 1px dashed var(--color-text-light);
-    }
-
-    b:empty::before {
-        content: attr(data-empty);
-    }
-
-    input {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        opacity: 0;
-        cursor: pointer;
-    }
-
-    &:focus-within b {
-        outline: 2px solid var(--color-accent);
-        outline-offset: 3px;
+    desk-date .pick-button::after {
+        display: none;
     }
 }
 
@@ -695,7 +803,7 @@
         display: none;
     }
 
-    span {
+    > * > span {
         @extend %panel-label;
         display: block;
         margin-bottom: 0.4rem;
@@ -703,8 +811,298 @@
     }
 
     input,
-    select {
+    .pick-button {
         @extend %desk-input;
+    }
+
+    .pick-button {
+        justify-content: space-between;
+    }
+}
+
+// What pickers.js draws. On a phone it comes up from the lower edge, where the thumb is; with more room, under its field.
+desk-choice,
+desk-date,
+desk-time {
+    position: relative;
+    display: block;
+    min-width: 0;
+}
+
+.pick-button {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    text-align: left;
+    cursor: pointer;
+
+    &.is-empty {
+        color: var(--color-text-light);
+    }
+
+    &::after {
+        @include chevron;
+    }
+
+    &[aria-expanded='true']::after {
+        transform: translateY(25%) rotate(225deg);
+    }
+}
+
+.pick-back {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgb(0 0 0 / 45%);
+
+    @include wide {
+        display: none;
+    }
+}
+
+.pick-panel {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 21;
+    max-height: 85vh;
+    max-height: 85dvh;
+    padding: 0.5rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    font-family: var(--font-text, system-ui, sans-serif);
+    font-size: 1rem;
+    font-style: normal;
+    font-weight: 400;
+    line-height: 1.3;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--color-text);
+    background: var(--color-bg);
+    border-top: 1px solid var(--color-text);
+
+    &[hidden] {
+        display: none;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        animation: pick-up 0.18s ease-out;
+    }
+
+    @include wide {
+        position: absolute;
+        inset: calc(100% + 0.5rem) auto auto 0;
+        width: 21rem;
+        max-height: none;
+        padding: 0.5rem;
+        border: 1px solid var(--color-text);
+        box-shadow: 0 4px 20px var(--color-shadow);
+        animation: none;
+
+        desk-choice & {
+            width: max-content;
+            min-width: max(100%, 14rem);
+            max-width: 24rem;
+            max-height: 22rem;
+            padding: 0;
+        }
+
+        &.is-end {
+            right: 0;
+            left: auto;
+        }
+    }
+
+    button {
+        min-height: 44px;
+        padding: 0;
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        border-radius: 0;
+        cursor: pointer;
+
+        &:hover {
+            background: var(--color-bg-light);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--color-accent);
+            outline-offset: -2px;
+        }
+
+        &[aria-selected='true'],
+        &[aria-pressed='true'] {
+            font-weight: 600;
+            color: var(--color-bg);
+            background: var(--color-primary);
+
+            &:focus-visible {
+                outline-color: var(--color-bg);
+                outline-offset: -4px;
+            }
+        }
+
+        &:disabled {
+            opacity: 0.4;
+            cursor: default;
+        }
+    }
+}
+
+@keyframes pick-up {
+    from { transform: translateY(100%); }
+}
+
+// The field itself says it where the two are seen together.
+.pick-name {
+    @extend %panel-label;
+    margin: 0.5rem 0;
+    color: var(--color-text-light);
+
+    @include wide {
+        display: none;
+    }
+}
+
+.pick-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    min-height: 48px;
+    margin: 0 -1rem;
+    padding: 0.5rem 1rem;
+    border-top: 1px solid var(--color-border);
+    cursor: pointer;
+
+    @include wide {
+        min-height: 44px;
+        margin: 0;
+
+        &:first-child {
+            border-top: 0;
+        }
+    }
+
+    &:hover {
+        background: var(--color-bg-light);
+    }
+
+    // Only the keyboard moves it, and the button keeps the focus.
+    .pick-button:focus-visible ~ .pick-panel &.is-active {
+        background: var(--color-bg-light);
+        outline: 2px solid var(--color-accent);
+        outline-offset: -2px;
+    }
+
+    &[aria-selected='true'] {
+        font-weight: 600;
+        color: var(--color-accent);
+
+        &::after {
+            content: '';
+            flex: none;
+            width: 0.4rem;
+            height: 0.75rem;
+            margin-right: 0.25rem;
+            border: solid;
+            border-width: 0 2px 2px 0;
+            transform: translateY(-15%) rotate(45deg);
+        }
+    }
+}
+
+.pick-head {
+    display: flex;
+    justify-content: space-between;
+    margin: 0 -0.75rem;
+
+    @include wide {
+        margin: 0;
+    }
+}
+
+.pick-step {
+    display: flex;
+    align-items: center;
+
+    span {
+        min-width: 2.75rem;
+        font-weight: 600;
+        text-align: center;
+    }
+
+    &:first-child span {
+        min-width: 5.5rem;
+    }
+
+    button {
+        display: grid;
+        place-items: center;
+        width: 44px;
+
+        &::before {
+            @include chevron;
+        }
+    }
+
+    .pick-before::before {
+        transform: translateX(25%) rotate(135deg);
+    }
+
+    .pick-after::before {
+        transform: translateX(-25%) rotate(-45deg);
+    }
+}
+
+.pick-weekdays,
+.pick-week {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+}
+
+.pick-weekdays {
+    padding: 0.5rem 0;
+    font-size: 0.8125rem;
+    text-align: center;
+    color: var(--color-text-light);
+}
+
+.pick-day {
+    &.is-other:not([aria-selected='true']) {
+        color: var(--color-text-light);
+        opacity: 0.7;
+    }
+
+    &[aria-current] {
+        text-decoration: underline;
+        text-decoration-thickness: 2px;
+        text-underline-offset: 0.3em;
+    }
+}
+
+.pick-part {
+    margin: 0.5rem 0 0.25rem;
+    font-size: 0.8125rem;
+    color: var(--color-text-light);
+}
+
+.pick-numbers {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+}
+
+.pick-foot {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.5rem;
+    border-top: 1px solid var(--color-border);
+
+    .pick-panel & button {
+        padding: 0 0.75rem;
+        font-weight: 500;
+        color: var(--color-accent);
     }
 }
 
@@ -769,30 +1167,66 @@
     margin-left: 0;
 }
 
+// Icons on a phone, in two rows when they do not fit in one. Words where there is room.
 .desk-tools {
     position: sticky;
-    top: calc(var(--header-height, 80px) + 3.5rem + 1px);
+    top: calc(3.5rem + 1px);
     z-index: 4;
     display: flex;
-    margin-bottom: 1.5rem;
-    padding: 0.5rem 0;
+    flex-wrap: wrap;
+    margin: 0 -1rem 1.25rem;
+    padding: 0.35rem 0.5rem;
     overflow-x: auto;
     background: var(--color-bg);
     border-bottom: 1px solid var(--color-border);
     scrollbar-width: none;
 
-    > * {
-        flex: none;
-        margin-right: -1px;
+    @include roomy {
+        flex-wrap: nowrap;
+    }
+
+    @include wide {
+        top: calc(var(--header-height, 80px) + 3.5rem + 1px);
+        margin: 0 0 1.5rem;
+        padding: 0.5rem 0;
     }
 
     button {
         @extend %desk-button;
     }
 
+    .desk & > * {
+        flex: 1 0 24%;
+        min-width: 0;
+        margin-right: -1px;
+        padding: 0;
+
+        @include roomy {
+            flex-basis: 44px;
+        }
+
+        @include wide {
+            flex: none;
+            min-width: auto;
+            padding: 0 0.9rem;
+        }
+    }
+
+    span {
+        @include visually-hidden;
+
+        @include wide {
+            @include visually-shown;
+        }
+    }
+
     i,
     svg {
-        display: none;
+        display: block;
+
+        @include wide {
+            display: none;
+        }
     }
 
     i {
@@ -835,9 +1269,12 @@
         display: block;
     }
 
-    [data-run='undo'] {
+    .desk & > [data-run='undo'] {
         margin-right: 0;
-        margin-left: auto;
+
+        @include wide {
+            margin-left: auto;
+        }
     }
 }
 
@@ -1037,7 +1474,7 @@
     .desk-uncover,
     .desk-cover-note,
     label.desk-pick,
-    .desk-fact-category::after,
+    .desk-fact .pick-button::after,
     .desk-place input:placeholder-shown {
         display: none;
     }
@@ -1050,9 +1487,9 @@
     .desk-fact {
         pointer-events: none;
 
-        select,
-        input,
-        b {
+        .pick-button,
+        input {
+            text-decoration: none;
             border-bottom-color: transparent;
         }
     }
@@ -1066,8 +1503,9 @@
     }
 }
 
+// What the site's own styles say about its header and its columns, changed only while he writes on a phone: the keyboard
+// takes half the screen.
 @media (max-width: 699px) {
-    // Writing on a phone: the keyboard takes half the screen, so the site's own header steps aside.
     .is-writing {
         .site-header {
             display: none;
@@ -1078,159 +1516,13 @@
         }
     }
 
-    .desk-bar {
-        top: 0;
+    .desk-bar .container {
+        padding: 0 1rem;
 
-        .container {
-            gap: 0 0.5rem;
-            padding: 0 1rem;
-        }
-
-        .btn {
-            padding: 0 0.8rem;
-        }
-    }
-
-    .desk-message {
-        padding-right: 1rem;
-        padding-left: 1rem;
-    }
-
-    .desk-back {
-        justify-content: center;
-        min-width: 44px;
-        margin-left: -0.6rem;
-
-        &::before {
-            margin: 0;
-            font-size: 1.375rem;
-        }
-
-        span {
-            @include visually-hidden;
-        }
-    }
-
-    .desk-preview {
-        padding: 0 0.6rem;
-    }
-
-    .is-preview .desk-back {
-        margin-right: auto;
-    }
-
-    // "Guardar borrador" is a long name, so the saved line goes under it.
-    .desk-bar .container:has(.desk-store:not([hidden])) {
-        padding-top: 0.4rem;
-        padding-bottom: 0.4rem;
-
-        .desk-back {
-            margin-right: auto;
-        }
-
-        .desk-saved {
-            padding: 0.25rem 0 0;
-
-            &:empty {
-                display: none;
-            }
-        }
-    }
-
-    // Under the buttons: a long warning, and the saved line of the preview, whose button is wider.
-    .is-preview .desk-saved,
-    .desk-saved:not([data-state='saved'], [data-state='waiting'], [data-state='']) {
-        order: 5;
-        flex-basis: 100%;
-        padding-bottom: 0.5rem;
-    }
-
-    .desk-tools {
-        top: calc(3.5rem + 1px);
-        margin: 0 -1rem 1.25rem;
-        padding: 0.35rem 0.5rem;
-
-        .desk & > * {
-            flex: 1 0 44px;
-            min-width: 0;
-            padding: 0;
-        }
-
-        i,
-        svg {
-            display: block;
-        }
-
-        span {
-            @include visually-hidden;
-        }
-
-        [data-run='undo'] {
-            margin-left: 0;
-        }
-    }
-
-    .desk-list li {
-        flex-wrap: wrap;
-    }
-
-    .desk-open li > a[aria-hidden] {
-        display: none;
-    }
-
-    .desk-web .desk-row {
-        flex-basis: 100%;
-    }
-
-    .desk-web .desk-thumb + .desk-row {
-        flex-basis: calc(100% - 7rem);
-    }
-
-    // The drafts must show without scrolling.
-    .desk-new {
-        grid-template-columns: 1fr 1fr;
-        gap: 0 1.25rem;
-        margin-top: 1.75rem;
-
-        a {
-            padding: 0.8rem 1.6rem 0.8rem 0;
-        }
-
-        strong {
-            font-size: 1.1875rem;
-        }
-
-        span {
-            display: none;
-        }
-    }
-
-    .desk-publish span {
-        display: none;
-    }
-}
-
-// Eight tools do not fit in one row, nor the saved line beside the buttons.
-@media (max-width: 367px) {
-    .desk-back {
-        margin-right: auto;
-    }
-
-    .desk-saved {
-        order: 5;
-        flex-basis: 100%;
-        padding-bottom: 0.5rem;
-
-        &:empty {
-            display: none;
-        }
-    }
-
-    .desk-tools {
-        flex-wrap: wrap;
-
-        .desk & > * {
-            flex: 1 0 24%;
+        // "Guardar borrador" is a long name, so the saved line goes under it.
+        &:has(.desk-store:not([hidden])) {
+            padding-top: 0.4rem;
+            padding-bottom: 0.4rem;
         }
     }
 }
