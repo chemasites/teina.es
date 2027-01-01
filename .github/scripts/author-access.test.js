@@ -11,7 +11,7 @@ const DOOR = '<form data-sealed=SEALED_PAGE></form>';
 const page = password => sealPage('<div data-site-key=llave></div>', DOOR, deriveKey(password));
 
 // GitHub's command line: a deploy that starts, takes a while and ends.
-function fakeTools({ conclusion = 'success', web }) {
+function fakeTools({ conclusion = 'success', web, secrets = ['AUTHOR_DRAFTS_TOKEN', 'AUTHOR_ISSUES_TOKEN'] }) {
   const calls = [];
   let looks = null;
   const said = [];
@@ -22,6 +22,7 @@ function fakeTools({ conclusion = 'success', web }) {
     wait: async () => {},
     read: async () => web(),
     gh(args, input) {
+      if (args.slice(0, 2).join(' ') === 'secret list') return JSON.stringify(secrets.map(name => ({ name })));
       calls.push({ args, input });
       if (args[0] === 'workflow') looks = 0;
       if (args[0] !== 'run') return '';
@@ -50,6 +51,16 @@ describe('the password', () => {
 
   it('is not called done when the page on the web does not open with it', async () => {
     await expect(changePassword('zaguán con olor a cal', fakeTools({ web: () => page('la contraseña de antes') }))).rejects.toThrow('does not open');
+  });
+
+  it('waits for the keys, and changes nothing until they are there', async () => {
+    const tools = fakeTools({ web: () => '', secrets: ['AUTHOR_DRAFTS_TOKEN'] });
+    await expect(changePassword('zaguán con olor a cal', tools)).rejects.toThrow('then `token issues`.');
+    expect(tools.calls).toEqual([]);
+  });
+
+  it('says when there is no page on the web', async () => {
+    await expect(changePassword('zaguán con olor a cal', fakeTools({ web: () => '<h1>404</h1>' }))).rejects.toThrow('There is no page');
   });
 });
 

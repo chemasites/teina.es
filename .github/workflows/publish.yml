@@ -144,6 +144,8 @@ jobs:
           gh auth setup-git
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
+          # Git refuses a folder that is not there, and a site without photos has none.
+          mkdir -p static/images
           git add content/ static/images/
           if git diff --staged --quiet; then
             echo "No changes to commit"

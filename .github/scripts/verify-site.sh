@@ -15,7 +15,9 @@ cd "$(git rev-parse --show-toplevel)"
 scripts=.github/scripts
 step() { echo "==> $*"; }
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+pids=''
+trap 'kill $pids 2>/dev/null || true; rm -rf "$tmp"' EXIT
+trap 'exit 130' INT TERM
 
 [ -x "$scripts/node_modules/.bin/eslint" ] || npm ci --prefix "$scripts"
 step "Lint and types"
@@ -42,13 +44,29 @@ if $browser; then
   step "The site and the author's page in a browser"
   chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
   if [ -z "${BROWSER_EXECUTABLE:-}" ] && [ -x "$chrome" ]; then export BROWSER_EXECUTABLE="$chrome"; fi
-  node "$scripts/browser-checks.cjs" "$tmp/public"
-  node "$scripts/panel-checks.cjs"
+  # Each one has its own port, folder and browser, so they run together.
+  checks=''
+  start() {
+    name=$1
+    shift
+    node "$scripts/$name.cjs" "$@" >"$tmp/$name.log" 2>&1 &
+    pids="$pids $!"
+    checks="$checks $name:$!"
+  }
+  start browser-checks "$tmp/public"
+  start panel-checks
   # The long checks prove the core with the pages of zola-folio, and an adopted site has others.
   if $core && ! grep -q '"adopted": true' folio.lock.json 2>/dev/null; then
-    node "$scripts/author-checks.cjs"
-    node "$scripts/shelf-checks.cjs"
+    start author-checks
+    start shelf-checks
   fi
+  failed=''
+  for check in $checks; do
+    wait "${check#*:}" || failed="$failed ${check%:*}"
+    cat "$tmp/${check%:*}.log"
+  done
+  pids=''
+  [ -z "$failed" ] || { echo "Failed:$failed" >&2; exit 1; }
 fi
 node "$scripts/check-example.js" --warn
 echo "All checks passed"

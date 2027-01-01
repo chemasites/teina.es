@@ -20,6 +20,7 @@ const QUICK = { 'look-every': 400, 'save-after': 150, 'save-every': 0 };
 
 async function startDemo({ port = 0, host = 'localhost', delay = 4000, fixture = false, shelf = false } = {}) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'author-demo-'));
+  process.once('exit', () => fs.rmSync(work, { recursive: true, force: true }));
   // An adopted site may build from more folders than these scripts know.
   for (const name of fs.readdirSync(project).filter(name => !/^(\.|public$|node_modules$)/.test(name))) {
     fs.cpSync(path.join(project, name), path.join(work, name), { recursive: true, mode: fs.constants.COPYFILE_FICLONE });

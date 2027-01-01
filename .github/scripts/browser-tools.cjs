@@ -23,6 +23,10 @@ const openBrowser = () => require('playwright').chromium.launch({ executablePath
 // Google Chrome on a Mac sometimes closes without saying so.
 const closeBrowser = browser => Promise.race([browser.close(), new Promise(done => setTimeout(done, 3000))]);
 const overflows = page => page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
-const runChecks = checks => checks().then(() => process.exit(), error => { console.error(error); process.exit(1); });
+function runChecks(checks) {
+  // A signal alone ends Node without its exit handlers, which remove the copy of the site and close the browser.
+  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(1));
+  return checks().then(() => process.exit(), error => { console.error(error); process.exit(1); });
+}
 
 module.exports = { closeBrowser, openBrowser, overflows, readAsset, runChecks, sendAsset };
